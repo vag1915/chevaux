@@ -1,0 +1,1601 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Petits chevaux</title>
+<style>
+/* Un écran noir plein cadre. Engrenage à gauche, scores à droite, piste ronde verte entre le gobelet et le panneau STOP. Tout le texte est en Arial gras, blanc sur noir. L'élément actif aux flèches est entouré de jaune. */
+:root {
+  --noir: #000;
+  --blanc: #fff;
+  --rouge: #d90012;
+  --piste: #14793b;
+  --rail: #0a4a22;
+  --focus: #ffe600;
+  --police: Arial, Helvetica, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--noir);
+  color: var(--blanc);
+  font: 700 18px/1.45 var(--police);
+  padding-block: 8px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+button { font: 700 18px var(--police); color: var(--blanc); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.nav:focus { outline: 6px solid var(--focus); outline-offset: 3px; }
+.nav:focus:not(:focus-visible) { outline: 6px solid var(--focus); outline-offset: 3px; }
+body.sans-cadre .nav:focus { outline: none; }
+.saisie { width: 100%; font: 700 20px var(--police); color: var(--blanc); background: var(--noir); border: 3px solid var(--blanc); border-radius: 12px; padding: 12px 18px; min-height: 58px; }
+
+.ecran { height: 100%; max-width: 900px; margin: 0 auto; background: var(--noir); display: flex; flex-direction: column; overflow: hidden; }
+.vue { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.centre { align-items: center; justify-content: center; padding: 16px; }
+.engrenage { margin-right: auto; }
+.haut { display: flex; justify-content: flex-end; align-items: flex-start; gap: 12px; padding: 8px 4px; }
+.scores { font-size: 18px; text-align: right; line-height: 1.5; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.ligne-score { padding: 1px 6px; border-radius: 6px; }
+.engrenage { background: none; border: 0; padding: 4px; width: 56px; height: 56px; border-radius: 10px; flex: none; }
+.engrenage svg { width: 100%; height: 100%; display: block; }
+
+.gros { background: radial-gradient(ellipse at 50% 18%, #ff8f8f 0%, #d90012 48%, #8f000d 100%); color: var(--blanc); border: 0; border-radius: 50%; padding: 52px 28px; width: min(100%, 420px); font-size: clamp(24px, 6vw, 34px); letter-spacing: 0.03em; box-shadow: 0 9px 0 #5a0008, 0 16px 20px rgba(0, 0, 0, 0.8), inset 0 5px 8px rgba(255, 255, 255, 0.5), inset 0 -8px 12px rgba(0, 0, 40, 0.45); transition: transform 0.08s, box-shadow 0.08s; }
+.gros small { display: block; font-size: 16px; letter-spacing: 0; font-weight: 700; margin-top: 2px; }
+.gros:active { transform: translateY(6px); box-shadow: 0 3px 0 #5a0008, 0 6px 8px rgba(0, 0, 0, 0.8), inset 0 5px 8px rgba(255, 255, 255, 0.5), inset 0 -8px 12px rgba(0, 0, 40, 0.45); }
+
+#v-partie { justify-content: center; gap: 10px; padding-bottom: 12px; container-type: size; }
+.infos { text-align: center; padding: 0 12px; }
+.tour { font-size: 17px; }
+.score-tour { font-size: 38px; line-height: 1.1; display: inline-block; padding: 0 14px; border-radius: 8px; }
+.rail { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 12px; }
+.piste { position: relative; flex: none; aspect-ratio: 2.6 / 1; height: max(150px, min(60vh, 320px)); border: 7px solid var(--rail); border-radius: 50%; background: radial-gradient(ellipse at 50% 35%, #1b9248 0%, var(--piste) 55%, #0e5a2b 100%); box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.55); }
+@supports (width: 1cqh) {
+  .piste { height: max(150px, calc(100cqh - 200px)); }
+}
+@media (min-width: 641px) {
+  body { padding-block: 14px; }
+
+  .piste { flex: 1 1 auto; min-width: 0; max-width: 760px; height: auto; aspect-ratio: 5.6 / 1; border-radius: 22px; }
+}
+.zone { position: absolute; inset: 0; }
+.ico { background: none; border: 0; padding: 0; width: 84px; height: 84px; flex: none; border-radius: 14px; }
+.ico svg { width: 100%; height: 100%; display: block; }
+.message { min-height: 40px; text-align: center; font-size: 20px; padding: 0 16px; }
+
+.de { position: absolute; left: 0; top: 0; width: var(--sz, 40px); height: var(--sz, 40px); background: var(--noir); border: 2px solid #555; border-radius: 18%; padding: 0; display: block; appearance: none; transition: transform 0.17s ease-out; }
+.de svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+#stop svg { filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.8)); transition: transform 0.08s; }
+#stop:active svg { transform: translateY(3px) scale(0.97); }
+.de.kept, .de.locked { background: #8a0f1c; border-color: #c0505c; }
+.de.locked { opacity: 0.75; }
+.de.off { display: none; }
+.de:focus { outline-offset: 5px; }
+
+.corps { flex: 1; min-height: 0; overflow: auto; padding: 12px 4px; display: flex; flex-direction: column; gap: 12px; }
+.corps h2 { font-size: 26px; margin: 0; }
+.btn { background: var(--noir); border: 3px solid var(--blanc); border-radius: 12px; padding: 12px 18px; min-height: 58px; }
+.btn:active { background: var(--blanc); color: var(--noir); }
+.reglage { width: 100%; text-align: left; }
+.bas { padding: 10px 4px 8px; }
+.ok { width: 100%; }
+.liste { display: flex; flex-direction: column; gap: 8px; font-size: 20px; }
+.liste > div { padding: 4px 8px; border-radius: 8px; }
+.info-fin { font-size: 20px; text-align: center; padding: 6px 8px; border-radius: 8px; }
+.gagnant { font-size: clamp(28px, 7vw, 42px); text-align: center; text-transform: uppercase; padding: 20px 8px; line-height: 1.15; border-radius: 10px; }
+
+@media (max-width: 640px) {
+  .rail { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "piste piste" "gobelet stop"; gap: 10px 16px; justify-items: center; padding: 0 12px; }
+  .rail .piste { grid-area: piste; width: 100%; aspect-ratio: 1 / 1; height: auto; max-height: none; }
+  #gobelet { grid-area: gobelet; }
+  #stop { grid-area: stop; }
+}
+@supports (width: 1cqh) {
+  @media (max-width: 640px) {
+    .rail .piste { width: min(100%, max(200px, calc(100cqh - 240px))); }
+  }
+}
+/* Dés blancs à points noirs (option) */
+body.des-blancs .de { background: #fff; border-color: #888; }
+body.des-blancs .de svg circle { fill: #000; }
+body.des-blancs .de.kept, body.des-blancs .de.joker { background: #8a0f1c; }
+body.des-blancs .de.kept svg circle, body.des-blancs .de.joker svg circle { fill: #fff; }
+@media (min-width: 641px) {
+  .ico { width: 68px; height: 68px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .de { transition: none; }
+}
+
+:root { --focus: #fff; }
+/* ---------- Petits chevaux ---------- */
+#v-partie { gap: 0; padding: 0; align-items: center; justify-content: flex-start; container-type: size; position: relative; }
+#plateau { display: block; width: min(100cqw, calc(100cqh - 130px)); height: auto; aspect-ratio: 1 / 1; margin: 0 auto; touch-action: manipulation; }
+.cadre-de { position: absolute; left: 4px; bottom: 6px; width: 104px; height: 104px; padding: 8px; border-radius: 24px; border: 0; background: var(--c1, #fff); cursor: pointer; -webkit-tap-highlight-color: transparent; display: block; }
+.cadre-de.deux { background: conic-gradient(var(--c1) 0 25%, var(--c2) 0 50%, var(--c1) 0 75%, var(--c2) 0 100%); }
+.cadre-de .face { width: 100%; height: 100%; background: #000; border-radius: 15px; display: block; }
+.cadre-de .face svg { width: 100%; height: 100%; display: block; }
+.cadre-de.attend { animation: pulse 1.1s ease-in-out infinite; }
+.cadre-de:focus { outline: 4px solid #fff; outline-offset: 4px; }
+body.sans-cadre .cadre-de:focus { outline: none; }
+@keyframes pulse { 50% { transform: scale(1.07); } }
+@media (min-width: 641px) {
+  #plateau { width: min(100cqw, 100cqh); }
+  .cadre-de { width: 112px; height: 112px; left: 10px; bottom: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .cadre-de.attend { animation: none; } }
+.curseur-pion { animation: clignote 0.9s ease-in-out infinite; }
+@keyframes clignote { 50% { opacity: 0.45; } }
+.pion .hit { fill: transparent; }
+</style>
+</head>
+<body>
+<div class="ecran" id="ecran">
+  <div class="haut" id="haut">
+    <button class="engrenage nav" id="engrenage" type="button" aria-label="Paramètres" data-parle="Paramètres">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <g fill="#fff">
+          <circle cx="24" cy="24" r="14"/>
+          <rect x="20.5" y="3" width="7" height="12" rx="1.5"/>
+          <rect x="20.5" y="3" width="7" height="12" rx="1.5" transform="rotate(45 24 24)"/>
+          <rect x="20.5" y="3" width="7" height="12" rx="1.5" transform="rotate(90 24 24)"/>
+          <rect x="20.5" y="3" width="7" height="12" rx="1.5" transform="rotate(135 24 24)"/>
+          <rect x="20.5" y="3" width="7" height="12" rx="1.5" transform="rotate(180 24 24)"/>
+          <rect x="20.5" y="3" width="7" height="12" rx="1.5" transform="rotate(225 24 24)"/>
+          <rect x="20.5" y="3" width="7" height="12" rx="1.5" transform="rotate(270 24 24)"/>
+          <rect x="20.5" y="3" width="7" height="12" rx="1.5" transform="rotate(315 24 24)"/>
+        </g>
+        <circle cx="24" cy="24" r="6" fill="#000"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="vue centre" id="v-accueil">
+    <button class="gros nav" id="nouvelle" type="button" aria-label="Nouvelle partie" data-parle="Nouvelle partie">NOUVELLE PARTIE</button>
+  </div>
+
+  <div class="vue" id="v-partie" hidden>
+    <svg id="plateau" viewBox="0 0 150 150" role="img" aria-label="Plateau de petits chevaux"></svg>
+    <button class="cadre-de" id="de" type="button" aria-label="Dé"><span class="face" id="de-face"></span></button>
+  </div>
+
+  <div class="vue" id="v-reglages" hidden>
+    <div class="corps">
+      <h2>Paramètres</h2>
+      <div id="r-liste" style="display:flex;flex-direction:column;gap:12px"></div>
+    </div>
+    <div class="bas"><button class="btn ok nav" id="ok-reglages" type="button" aria-label="OK" data-parle="OK">OK</button></div>
+  </div>
+
+  <div class="vue" id="v-fin" hidden>
+    <div class="corps">
+      <div class="liste" id="liste-fin"></div>
+      <div class="gagnant nav" id="gagnant" tabindex="0" role="group"></div>
+      <div class="info-fin nav" id="info-fin" tabindex="0" role="group" hidden></div>
+    </div>
+    <div class="bas"><button class="btn ok nav" id="ok-fin" type="button" aria-label="OK" data-parle="OK">OK</button></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const rnd = (n) => Math.floor(Math.random() * n);
+  const RAPIDE = !!window.__rapide;
+  const reduit = RAPIDE || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  /* Chaque élément garde son propre écouteur : c'est ce qui permet au bouton OK du SensePlayer de l'activer. */
+  function surClic(el, fn) { el.addEventListener('click', fn); }
+  const attendre = (ms) => (RAPIDE ? Promise.resolve() : new Promise(function (r) { setTimeout(r, ms); }));
+  /* =====================================================================
+     SONS (synthèse Web Audio)
+     ===================================================================== */
+  let AC = null, master = null, noiseBuf = null, fxIn = null;
+  const suivis = [];
+  function ac() {
+    if (!AC) {
+      const C = window.AudioContext || window.webkitAudioContext;
+      AC = new C();
+      const comp = AC.createDynamicsCompressor();
+      master = AC.createGain();
+      master.gain.value = 0.9;
+      master.connect(comp);
+      comp.connect(AC.destination);
+      noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+      if (natif()) {
+        ['createGain', 'createBiquadFilter', 'createStereoPanner', 'createOscillator', 'createBufferSource'].forEach(function (k) {
+          if (!AC[k]) return;
+          const f = AC[k].bind(AC);
+          AC[k] = function () { const n = f.apply(null, arguments); suivis.push(n); return n; };
+        });
+      }
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      if (AC.createConvolver && !natif()) {
+        const conv = AC.createConvolver();
+        const len = Math.floor(AC.sampleRate * (natif() ? 0.8 : 1.5));
+        const ir = AC.createBuffer(2, len, AC.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const c2 = ir.getChannelData(ch);
+          for (let i = 0; i < len; i++) c2[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+        }
+        conv.buffer = ir;
+        fxIn = AC.createGain();
+        const wet = AC.createGain();
+        wet.gain.value = 0.3;
+        fxIn.connect(conv); conv.connect(wet); wet.connect(master);
+      }
+    }
+    if (AC.state === 'suspended') AC.resume();
+    return AC;
+  }
+  function jouer(fn, arg) {
+    if (RAPIDE) return;
+    try {
+      ac();
+      const d0 = suivis.length;
+      fn(arg);
+      if (suivis.length > d0) {
+        const lot = suivis.splice(d0);
+        setTimeout(function () { lot.forEach(function (n) { try { n.disconnect(); } catch (e) { /* rien */ } }); }, 12000);
+      }
+    } catch (e) { /* son indisponible */ }
+  }
+  function env(g, t, a, peak, dur) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  }
+  function sendFx(node, amount) {
+    if (!fxIn) return;
+    const s = AC.createGain();
+    s.gain.value = amount;
+    node.connect(s); s.connect(fxIn);
+  }
+  function noiseHit(t, f, q, peak, dur) {
+    const s = AC.createBufferSource();
+    s.buffer = noiseBuf;
+    const bp = AC.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+    const g = AC.createGain();
+    env(g, t, 0.002, peak, dur);
+    s.connect(bp); bp.connect(g); g.connect(master);
+    s.start(t, Math.random() * 0.5, dur + 0.02);
+  }
+  function tone(t, f0, f1, type, peak, dur, a, wet) {
+    const o = AC.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = AC.createGain();
+    env(g, t, a || 0.005, peak, dur);
+    o.connect(g); g.connect(master);
+    if (wet) sendFx(g, wet);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function toc(t, f0, f1, peak, dur) { tone(t, f0, f1, 'sine', peak, dur, 0.003); }
+  function midiHz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function sortie(pan, dest) {
+    dest = dest || master;
+    if (AC.createStereoPanner) {
+      const p = AC.createStereoPanner();
+      p.pan.value = Math.max(-1, Math.min(1, pan));
+      p.connect(dest);
+      return p;
+    }
+    return dest;
+  }
+  function impact(t, a, pan, brillance) {
+    const out = sortie(pan);
+    const s = AC.createBufferSource();
+    s.buffer = noiseBuf;
+    const bp = AC.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = (1500 + Math.random() * 2500) * brillance;
+    bp.Q.value = 0.9;
+    const g = AC.createGain();
+    env(g, t, 0.0015, a, 0.02 + Math.random() * 0.02);
+    s.connect(bp); bp.connect(g); g.connect(out);
+    s.start(t, Math.random() * 0.5, 0.06);
+    const o = AC.createOscillator();
+    o.type = 'sine';
+    const f = (320 + Math.random() * 500) * (brillance > 1.2 ? 1.6 : 1);
+    o.frequency.setValueAtTime(f, t);
+    o.frequency.exponentialRampToValueAtTime(f * 0.6, t + 0.05);
+    const g2 = AC.createGain();
+    env(g2, t, 0.001, a * 0.7, 0.05);
+    o.connect(g2); g2.connect(out);
+    o.start(t); o.stop(t + 0.07);
+  }
+  function cuivre(t, midi, vel, dur) {
+    const f = midiHz(midi);
+    const lp = AC.createBiquadFilter();
+    lp.type = 'lowpass'; lp.Q.value = 1;
+    lp.frequency.setValueAtTime(500, t);
+    lp.frequency.linearRampToValueAtTime(2800, t + Math.min(0.12, dur * 0.4));
+    lp.frequency.linearRampToValueAtTime(1500, t + dur);
+    const g = AC.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vel * 0.22, t + 0.03);
+    g.gain.setValueAtTime(vel * 0.22, t + Math.max(0.04, dur - 0.12));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    [0, 7, -7].forEach(function (c) {
+      const o = AC.createOscillator();
+      o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = c;
+      o.connect(lp); o.start(t); o.stop(t + dur + 0.05);
+    });
+    lp.connect(g); g.connect(master); sendFx(g, 0.4);
+  }
+  function sonVictoire() {
+    const t = AC.currentTime + 0.05;
+    [[67, 0, 0.14], [72, 0.15, 0.14], [76, 0.3, 0.14], [79, 0.45, 0.5], [76, 1.0, 0.14], [79, 1.15, 0.14], [84, 1.3, 1.7]].forEach(function (n) {
+      cuivre(t + n[1], n[0], 0.9, n[2]);
+    });
+    [60, 64, 67, 72].forEach(function (m) { cuivre(t + 1.3, m, 0.55, 1.7); });
+    [[0.45, 0.8], [1.3, 1.0]].forEach(function (p) {
+      toc(t + p[0], 110, 50, p[1] * 0.8, 0.35);
+      noiseHit(t + p[0], 250, 0.8, 0.3, 0.1);
+    });
+    noiseHit(t + 1.3, 8000, 1.0, 0.1, 0.45);
+  }
+  function cuivreFanfare(t, midi, dur, vel) {
+    const f = midiHz(midi);
+    const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1;
+    lp.frequency.setValueAtTime(500, t); lp.frequency.linearRampToValueAtTime(2400, t + Math.min(0.1, dur * 0.4)); lp.frequency.linearRampToValueAtTime(1400, t + dur);
+    const g = AC.createGain(); env(g, t, 0.03, vel, dur);
+    lp.connect(g); g.connect(master); sendFx(g, 0.25);
+    [0, 5].forEach(function (cents) {
+      const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f * Math.pow(2, cents / 1200);
+      o.connect(lp); o.start(t); o.stop(t + dur + 0.05);
+    });
+  }
+  function sonDixMille() {
+    const t = AC.currentTime + 0.05;
+    [[0, 60, 64, 0.16], [0.17, 60, 64, 0.16], [0.34, 64, 67, 0.16]].forEach(function (n) {
+      cuivreFanfare(t + n[0], n[1], 0.15, 0.2); cuivreFanfare(t + n[0], n[2], 0.15, 0.16);
+    });
+    [60, 64, 67, 72].forEach(function (m, i) { cuivreFanfare(t + 0.55, m, 1.4, i === 3 ? 0.24 : 0.17); });
+    tone(t + 0.55, 176, 110, 'sine', 0.5, 0.45, 0.003, 0.2); noiseHit(t + 0.55, 300, 1, 0.15, 0.08);
+  }
+  function sonButee() { const t = AC.currentTime + 0.01; tone(t, 220, 180, 'sine', 0.25, 0.1); }
+  /* ---------- Sons propres aux petits chevaux ---------- */
+  function clairon(t, f, dur) {
+    const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1900; lp.Q.value = 1.2;
+    const g = AC.createGain(); env(g, t, 0.025, 0.28, dur);
+    lp.connect(g); g.connect(master); sendFx(g, 0.2);
+    [0, 6].forEach(function (c) { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f * Math.pow(2, c / 1200); o.connect(lp); o.start(t); o.stop(t + dur + 0.05); });
+  }
+  function sabot(t, f, peak) { noiseHit(t, f, 1.6, peak, 0.09); tone(t, 170, 90, 'sine', peak * 0.8, 0.12, 0.002); }
+  /* Sortie d'un pion : les cinq dernières notes de la sonnerie courte (do mi sol mi sol). */
+  function sonSortiePion() {
+    const t = AC.currentTime + 0.05, v = 0.55;
+    /* notes liées : chaque note recouvre la suivante ; la dernière est tenue longtemps */
+    [[523.25, 0, 0.30], [659.25, 0.2, 0.30], [784, 0.4, 0.75], [659.25, 1.0, 0.40], [784, 1.25, 2.0]].forEach(function (n) { clairon(t + n[1] * v, n[0], n[2] * v + 0.08); });
+  }
+  /* Une case = un galop de trois battements. */
+  function sonGalop() {
+    const t = AC.currentTime + 0.01;
+    [0, 0.13, 0.26].forEach(function (d, i) { sabot(t + d, 700, i === 2 ? 0.5 : 0.38); });
+  }
+  /* Élimination d'un pion : sifflet qui chute vers le grave. */
+  function sonElimination() {
+    const t = AC.currentTime + 0.02, d = 0.9;
+    tone(t, 1500, 260, 'sine', 0.38, d, 0.02, 0.3);
+    tone(t, 3000, 520, 'triangle', 0.1, d, 0.02, 0.3);
+    const s = AC.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+    const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.5;
+    bp.frequency.setValueAtTime(3500, t); bp.frequency.exponentialRampToValueAtTime(500, t + d);
+    const g = AC.createGain(); env(g, t, 0.05, 0.12, d);
+    s.connect(bp); bp.connect(g); g.connect(master); s.start(t); s.stop(t + d + 0.05);
+    toc(t + d - 0.02, 150, 60, 0.5, 0.2);
+  }
+  /* Glissade : xylophone en cascade qui descend (toboggan) ou qui monte (échelle), avec un souffle. */
+  function sonGlisse(monte) {
+    if (monte) { sonEchelle(); return; }
+    /* Toboggan : cordes pincées qui dégringolent, puis note grave. */
+    const t = AC.currentTime + 0.03;
+    const gamme = [88, 86, 83, 81, 79, 76, 74, 71, 69, 67, 64, 62, 59, 57];
+    gamme.forEach(function (m, i) {
+      const f = midiHz(m), tt = t + i * 0.055;
+      tone(tt, f, f, 'triangle', 0.3, 0.6, 0.002, 0.4);
+      noiseHit(tt, Math.min(6000, f * 3), 2, 0.05, 0.015);
+    });
+    const fin = t + gamme.length * 0.055;
+    tone(fin, midiHz(45), midiHz(45), 'triangle', 0.6, 1.2, 0.003, 0.4);
+    tone(fin, midiHz(57), midiHz(57), 'sine', 0.25, 0.9, 0.003, 0.4);
+  }
+  /* Échelle : l'ancien sifflet qui monte. */
+  function sonEchelle() {
+    const t = AC.currentTime + 0.02, d = 0.9;
+    tone(t, 330, 1500, 'sine', 0.38, d, 0.02, 0.3);
+    tone(t, 660, 3000, 'triangle', 0.1, d, 0.02, 0.3);
+    const s = AC.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+    const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.5;
+    bp.frequency.setValueAtTime(600, t); bp.frequency.exponentialRampToValueAtTime(3500, t + d);
+    const g = AC.createGain(); env(g, t, 0.05, 0.12, d);
+    s.connect(bp); bp.connect(g); g.connect(master); s.start(t); s.stop(t + d + 0.05);
+  }
+  /* Lancer du dé : le son des cinq dés du Yam (arpège de piano). */
+  function sonLancer(n) {
+    const t = AC.currentTime + 0.02, g = [76, 72, 69, 64, 60, 57];
+    for (let i = 0; i < n; i++) {
+      const f = midiHz(g[i]), tt = t + i * 0.11, d = i === n - 1 ? 1.8 : 1.0;
+      tone(tt, f, f, 'sine', 0.3, d, 0.006, 0.3);
+      tone(tt, f * 2.01, f * 2.01, 'sine', 0.08, d * 0.5, 0.006, 0.3);
+    }
+  }
+  function cloche(t, f, peak, dur) {
+    [1, 2.76, 5.4, 8.93].forEach(function (m, i) { tone(t, f * m, f * m, 'sine', peak / (1 + i * 1.6), dur / (1 + i * 0.5), 0.002, 0.3); });
+  }
+  /* Étoile blanche du ludo : le son du joker du Yam. */
+  function sonEtoile() {
+    const t = AC.currentTime + 0.01;
+    [84, 88, 91, 96, 100, 103].forEach(function (m, i) { tone(t + i * 0.045, midiHz(m), midiHz(m), 'triangle', 0.2, 0.35, 0.003, 0.4); });
+    cloche(t + 0.3, 2093, 0.18, 0.9);
+    for (let i = 0; i < 8; i++) noiseHit(t + 0.1 + i * 0.05, 9000, 8, 0.04, 0.04);
+  }
+  function sonTic() { const t = AC.currentTime + 0.005; tone(t, 900, 700, 'sine', 0.25, 0.05, 0.002); }
+  /* =====================================================================
+     VOIX (synthèse vocale du navigateur)
+     ===================================================================== */
+  const synthOk = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+  let voixFr = null;
+  /* Dans l'application Android, la voix de l'appareil est appelée directement (pont AndroidTTS). */
+  const natif = function () { try { return typeof window.AndroidTTS !== 'undefined' && window.AndroidTTS.pret() === true; } catch (e) { return false; } };
+  /* Si un lecteur d'écran est actif sur l'appareil, il lit déjà l'élément actif : le jeu ne le répète pas
+     et passe ses annonces par ce même lecteur (une seule voix). */
+  const lecteur = function () { try { return natif() && window.AndroidTTS.lecteur() === true; } catch (e) { return false; } };
+  let ttsId = 0;
+  const ttsAttente = {};
+  window.__ttsFin = function (id) { const f = ttsAttente[id]; if (f) { delete ttsAttente[id]; f(); } };
+  function chargerVoix() {
+    if (!synthOk) return;
+    const l = (speechSynthesis.getVoices() || []).filter(function (v) { return /^fr/i.test(v.lang); });
+    voixFr = l.filter(function (v) { return /^fr[-_]FR/i.test(v.lang); })[0] || l[0] || null;
+  }
+  if (synthOk) {
+    chargerVoix();
+    if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', chargerVoix);
+    else speechSynthesis.onvoiceschanged = chargerVoix;
+  }
+  function estimer(t) {
+    const morceaux = String(t).split(/[\s,.;:!?]+/).filter(Boolean);
+    let ms = 450;
+    morceaux.forEach(function (m) { ms += 380 + 50 * m.length; });
+    ms += 200 * (String(t).match(/[,.;:!?]/g) || []).length;
+    return Math.round(ms * 1.1);
+  }
+  /* Lit un texte. Rend une promesse qui se termine quand la lecture est finie (ou interrompue). */
+  /* Prononciation : « farkle » est lu comme du français ; on l'écrit « farkeul » pour la voix seulement. */
+  function prononce(t) {
+    const MOTS = ['', 'un', 'deux', 'trois', 'quatre'];
+    /* Le prénom est écrit autrement pour la voix seulement (l'écran ne change pas). */
+    const texte = String(t).replace(/Vanessa/gi, 'Va nessa');
+    return texte
+      .replace(/farkle(s?)/gi, function (m, pl) { return (m.charAt(0) === 'F' ? 'F' : 'f') + 'arkeul' + pl; })
+      .replace(/(Joueur|Débutant|Initié|Pro|Expert|participant|Participant) ([1-4])(?![0-9])/g, function (m, a, n) { return a + ' ' + MOTS[+n]; });
+  }
+  function dire(texte, opt) {
+    opt = opt || {};
+    texte = prononce(texte || '');
+    return new Promise(function (resolve) {
+      if (RAPIDE || (!synthOk && !natif()) || !texte || (!reg.voix && !opt.force)) {
+        if (!RAPIDE && !opt.court) { setTimeout(resolve, 350); } else resolve();
+        return;
+      }
+      let fini = false;
+      const fin = function () { if (!fini) { fini = true; resolve(); } };
+      try {
+        if (natif()) {
+          const id = String(++ttsId);
+          ttsAttente[id] = fin;
+          window.AndroidTTS.speak(texte, id, !!opt.ajouter);
+          setTimeout(fin, lecteur() ? Math.round(estimer(texte) * (opt.ratio || 1)) : 1800 + texte.length * 110);
+          return;
+        }
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(texte);
+        u.lang = 'fr-FR';
+        if (voixFr) u.voice = voixFr;
+        u.onend = fin; u.onerror = fin;
+        setTimeout(function () { try { speechSynthesis.speak(u); } catch (e) { fin(); } }, 30);
+        setTimeout(fin, 1800 + texte.length * 110);
+      } catch (e) { fin(); }
+    });
+  }
+  function taire() { if (natif()) { try { window.AndroidTTS.stop(); } catch (e) { /* rien */ } return; } if (synthOk) { try { speechSynthesis.cancel(); } catch (e) { /* rien */ } } }
+  function lab(el, texte) {
+    el.setAttribute('data-parle', texte);
+    el.setAttribute('aria-label', prononce(texte));
+  }
+
+  /* =====================================================================
+     DONNÉES DU PLATEAU
+     ===================================================================== */
+  const COUL = [
+    { nom: 'Violet', c: '#7010C8', ecurie: [0, 0] },
+    { nom: 'Rouge', c: '#F5001E', ecurie: [9, 0] },
+    { nom: 'Jaune', c: '#FFE600', ecurie: [9, 9] },
+    { nom: 'Bleu', c: '#3F8CFF', ecurie: [0, 9] }
+  ];
+  const START = [0, 13, 26, 39];
+  /* Circuit de 52 cases, dans le sens des aiguilles d'une montre, en partant de la case de départ du violet. */
+  const PATH = [];
+  (function () {
+    const seg = [[1, 6, 1, 0, 5], [6, 5, 0, -1, 6], [7, 0, 1, 0, 2], [8, 1, 0, 1, 5], [9, 6, 1, 0, 6], [14, 7, 0, 1, 2], [13, 8, -1, 0, 5], [8, 9, 0, 1, 6], [7, 14, -1, 0, 2], [6, 13, 0, -1, 5], [5, 8, -1, 0, 6], [0, 7, 0, -1, 2]];
+    seg.forEach(function (s) { for (let i = 0; i < s[4]; i++) PATH.push([s[0] + s[2] * i, s[1] + s[3] * i]); });
+  })();
+  /* Case d'escalier numéro s (1 à 5), en partant de l'entrée. */
+  const ESC = [function (s) { return [s, 7]; }, function (s) { return [7, s]; }, function (s) { return [14 - s, 7]; }, function (s) { return [7, 14 - s]; }];
+  const CENTRE = [[65, 75], [75, 65], [85, 75], [75, 85]];
+  const FLECHE = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  const SLOT = [[17, 17], [43, 17], [17, 43], [43, 43]];
+  const SAFE = {};
+  START.forEach(function (s) { SAFE[s] = true; SAFE[(s + 47) % 52] = true; });
+  /* Échelles (+4) et toboggans (−4), répétés dans chaque quart de circuit. */
+  const EFF = {};
+  START.forEach(function (s) {
+    EFF[(s + 1) % 52] = { type: 'echelle', d: 4 };
+    EFF[(s + 10) % 52] = { type: 'toboggan', d: -4 };
+  });
+  const VERT = '#2BD94F', ROSE = '#FF5CAA';
+  const caseXY = (idx) => [PATH[idx][0] * 10 + 5, PATH[idx][1] * 10 + 5];
+  const couleurDeCase = function (idx) {
+    for (let c = 0; c < 4; c++) { const off = (idx - START[c] + 2 + 52) % 52; if (off <= 12) return c; }
+    return 0;
+  };
+
+  /* =====================================================================
+     RÉGLAGES (mémorisés dans le navigateur)
+     ===================================================================== */
+  const NIVEAUX = ['Débutant', 'Intermédiaire', 'Pro', 'Expert'];
+  const CLE = 'chevaux-reglages-v1';
+  const CONFIGS = [
+    { j: 2, c: 1, txt: '2 joueurs, 1 couleur' },
+    { j: 2, c: 2, txt: '2 joueurs, 2 couleurs' },
+    { j: 3, c: 1, txt: '3 joueurs, 1 couleur' },
+    { j: 4, c: 1, txt: '4 joueurs, 1 couleur' }
+  ];
+  const MODES = ['classique', 'ludo', 'defi'];
+  const MODE_TXT = { classique: 'Classique', ludo: 'Ludo', defi: 'Défi' };
+  const reg = {
+    voix: false,
+    cadres: true,
+    mode: 'classique',
+    toboggans: false,
+    autoElim: false,
+    config: 0,
+    paire: 0,
+    joueurs: [
+      { type: 'humain', niveau: 'Intermédiaire', nom: 'Vanessa', coul: 0 },
+      { type: 'robot', niveau: 'Intermédiaire', nom: '', coul: 2 },
+      { type: 'robot', niveau: 'Intermédiaire', nom: '', coul: 1 },
+      { type: 'robot', niveau: 'Intermédiaire', nom: '', coul: 3 }
+    ]
+  };
+  (function charger() {
+    try {
+      const s = JSON.parse(localStorage.getItem(CLE));
+      if (!s) return;
+      if (typeof s.cadres === 'boolean') reg.cadres = s.cadres;
+      if (MODES.indexOf(s.mode) >= 0) reg.mode = s.mode;
+      if (typeof s.toboggans === 'boolean') reg.toboggans = s.toboggans;
+      if (typeof s.autoElim === 'boolean') reg.autoElim = s.autoElim;
+      if (s.paire === 0 || s.paire === 1) reg.paire = s.paire;
+      if (s.config >= 0 && s.config < 4) reg.config = s.config | 0;
+      if (Array.isArray(s.joueurs)) {
+        s.joueurs.slice(0, 4).forEach(function (p, i) {
+          if (p && (p.type === 'humain' || p.type === 'robot')) reg.joueurs[i].type = p.type;
+          if (p && NIVEAUX.indexOf(p.niveau) >= 0) reg.joueurs[i].niveau = p.niveau;
+          if (p && typeof p.nom === 'string') reg.joueurs[i].nom = p.nom.slice(0, 14);
+          if (p && p.coul >= 0 && p.coul < 4) reg.joueurs[i].coul = p.coul | 0;
+        });
+      }
+    } catch (e) { /* réglages par défaut */ }
+  })();
+  const CLE_DEFI = 'chevaux-defi-v1';
+  let etapeDefi = 0;
+  try { etapeDefi = Math.max(0, Math.min(6, parseInt(localStorage.getItem(CLE_DEFI), 10) || 0)); } catch (e) { /* rien */ }
+  function sauverEtape() { try { localStorage.setItem(CLE_DEFI, String(etapeDefi)); } catch (e) { /* rien */ } }
+  function sauver() { try { localStorage.setItem(CLE, JSON.stringify(reg)); } catch (e) { /* tant pis */ } }
+
+  const nbJ = () => CONFIGS[reg.config].j;
+  const deuxCoul = () => CONFIGS[reg.config].c === 2;
+  /* Couleurs dans le sens des aiguilles d'une montre : 0 violet, 1 rouge, 2 jaune, 3 bleu.
+     - 2 joueurs, 1 couleur : le premier choisit, le second a la couleur en diagonale.
+     - 2 joueurs, 2 couleurs : violet + jaune ou rouge + bleu ; le premier choisit, le second a l'autre paire.
+     - 3 ou 4 joueurs : le premier choisit, les suivants prennent les couleurs dans le sens des aiguilles d'une montre. */
+  const colsDe = function (i) {
+    if (deuxCoul()) return ((reg.paire === 0) === (i === 0)) ? [0, 2] : [1, 3];
+    const c0 = reg.joueurs[0].coul;
+    if (nbJ() === 2) return [i === 0 ? c0 : (c0 + 2) % 4];
+    return [(c0 + i) % 4];
+  };
+  const proprietaire = (col) => { for (let i = 0; i < nbJ(); i++) if (colsDe(i).indexOf(col) >= 0) return i; return -1; };
+  /* Ordre des tours : par couleur, dans le sens des aiguilles d'une montre, en commençant par la couleur du premier joueur. */
+  function ordreCouleurs() {
+    const premiere = Math.min.apply(null, colsDe(0)), l = [];
+    for (let k = 0; k < 4; k++) { const c = (premiere + k) % 4; if (proprietaire(c) >= 0) l.push(c); }
+    return l;
+  }
+  function fixCoul() { /* plus rien à corriger : les couleurs découlent du premier joueur */ }
+  const affNiv = (n) => (n === 'Intermédiaire' ? 'Initié' : n);
+  function nom(i) {
+    const p = reg.joueurs[i], t = p.type;
+    if (t === 'humain' && p.nom) return p.nom;
+    let n = 0;
+    for (let k = 0; k <= i; k++) if (reg.joueurs[k].type === t && (t !== 'robot' || reg.joueurs[k].niveau === p.niveau)) n++;
+    return (t === 'robot' ? affNiv(p.niveau) : 'Joueur') + ' ' + n;
+  }
+  const nomsCoul = (cols) => cols.map(function (c) { return COUL[c].nom.toLowerCase(); }).join(' et ');
+  const plur = (n) => (n > 1 ? 's' : '');
+  const LUDO = () => reg.mode === 'ludo';
+
+  /* =====================================================================
+     DESSIN : plateau, pions, dé
+     ===================================================================== */
+  const NS = 'http://www.w3.org/2000/svg', svg = $('plateau');
+  function el(nomE, at, parent) {
+    const e = document.createElementNS(NS, nomE);
+    Object.keys(at || {}).forEach(function (k) { e.setAttribute(k, at[k]); });
+    (parent || svg).appendChild(e);
+    return e;
+  }
+  function melange(hex, t, vers) {
+    const n = parseInt(hex.slice(1), 16), a = [n >> 16, (n >> 8) & 255, n & 255], b = vers === 'b' ? 255 : 0;
+    return '#' + a.map(function (v) { return ('0' + Math.round(v + (b - v) * t).toString(16)).slice(-2); }).join('');
+  }
+  /* Têtes de cheval détaillées des écuries (profil tourné vers la gauche). */
+  function teteCheval(parent, c) {
+    const g = el('g', {}, parent);
+    el('path', { d: 'M20 104 C10 100 7 90 9 81 C11 72 19 62 25 50 C29 40 33 28 40 21 L43 3 L53 18 C60 12 66 12 71 16 C85 26 93 44 96 66 L99 110 L52 110 C50 97 45 89 38 84 C33 91 28 100 20 104 Z', fill: c, opacity: 0.62 }, g);
+    el('path', { d: 'M43 3 L53 18 L46 22 L40 21 Z', fill: melange(c, 0.45, 'n') }, g);
+    el('path', { d: 'M44 9 L49 17 L44 19 Z', fill: melange(c, 0.45, 'b') }, g);
+    for (let k = 0; k < 5; k++) {
+      el('path', { d: 'M' + (54 + k * 5) + ' ' + (15 + k * 3) + ' C' + (70 + k * 4) + ' ' + (28 + k * 4) + ' ' + (80 + k * 3) + ' ' + (52 + k * 6) + ' ' + (82 + k * 3) + ' ' + (84 + k * 4), fill: 'none', stroke: melange(c, 0.5, 'n'), 'stroke-width': 2.2, 'stroke-linecap': 'round' }, g);
+    }
+    el('path', { d: 'M40 21 C36 28 34 36 38 42', fill: 'none', stroke: melange(c, 0.5, 'n'), 'stroke-width': 2.2, 'stroke-linecap': 'round' }, g);
+    el('path', { d: 'M46 48 C56 56 58 72 48 84', fill: 'none', stroke: melange(c, 0.5, 'n'), 'stroke-width': 1.8, 'stroke-linecap': 'round' }, g);
+    el('path', { d: 'M24 66 L50 58 M20 76 L47 70', fill: 'none', stroke: '#000', 'stroke-width': 1.6, opacity: 0.7, 'stroke-linecap': 'round' }, g);
+    el('ellipse', { cx: 40, cy: 44, rx: 4.6, ry: 3.4, fill: '#000', transform: 'rotate(-20 40 44)' }, g);
+    el('circle', { cx: 38.6, cy: 42.8, r: 1.2, fill: '#fff' }, g);
+    el('ellipse', { cx: 15, cy: 84, rx: 2.4, ry: 4, fill: '#000', transform: 'rotate(18 15 84)' }, g);
+    el('path', { d: 'M22 96 C28 98 33 94 36 88', fill: 'none', stroke: '#000', 'stroke-width': 1.4, opacity: 0.6, 'stroke-linecap': 'round' }, g);
+    return g;
+  }
+  /* Formes des pions, pointe en bas : violet = cœur, orange = losange, jaune = feuille, bleu = goutte. */
+  const FORMES = [
+    'M0 6.5 C-1.5 2.6 -4.5 -0.6 -4.5 -3.4 C-4.5 -5 -3.6 -6.2 -2.2 -6.2 C-0.9 -6.2 0 -5.9 0 -5.1 C0 -5.9 0.9 -6.2 2.2 -6.2 C3.6 -6.2 4.5 -5 4.5 -3.4 C4.5 -0.6 1.5 2.6 0 6.5 Z',
+    'M0 6.6 C-2.6 4.8 -4.6 1.2 -4.4 -2.4 C-4.2 -4.6 -1.8 -5.2 0 -4.6 C1.8 -5.2 4.2 -4.6 4.4 -2.4 C4.6 1.2 2.6 4.8 0 6.6 Z',
+    'M0 6.8 C-0.9 6.3 -1.3 5.5 -2.4 4.7 C-4.8 3 -4.9 -2.6 -2.6 -4.7 C-1.6 -5.6 -0.9 -5.7 -0.55 -6.5 L0.55 -6.5 C0.9 -5.7 1.6 -5.6 2.6 -4.7 C4.9 -2.6 4.8 3 2.4 4.7 C1.3 5.5 0.9 6.3 0 6.8 Z',
+    'M0 6.4 L-3.2 0.4 A3.9 4.2 0 1 1 3.2 0.4 Z'
+  ];
+  function defsPions() {
+    const d = el('defs');
+    const cp = el('clipPath', { id: 'cl-fraise' }, d);
+    el('path', { d: FORMES[1] }, cp);
+    COUL.forEach(function (k, i) {
+      const g = el('radialGradient', { id: 'gp' + i, cx: 0.35, cy: 0.3, r: 0.8 }, d);
+      el('stop', { offset: 0, 'stop-color': melange(k.c, 0.6, 'b') }, g);
+      el('stop', { offset: 0.5, 'stop-color': k.c }, g);
+      el('stop', { offset: 1, 'stop-color': melange(k.c, 0.5, 'n') }, g);
+    });
+  }
+  function dessinerPion(parent, col, plein) {
+    const g = el('g', {}, parent), k = COUL[col];
+    el('path', { d: FORMES[col], fill: plein ? 'url(#gp' + col + ')' : 'none', stroke: '#000', 'stroke-width': 0.9, 'stroke-linejoin': 'round' }, g);
+    if (col === 1) {
+      const gc = el('g', { 'clip-path': 'url(#cl-fraise)' }, g);
+      [[-2, -2], [0.2, -2.8], [2.2, -1.8], [-1.2, 0.2], [1, -0.2], [2.4, 0.9], [-2.4, 0.8], [0, 2], [-0.8, 3.4], [1.1, 3.2]].forEach(function (s) { el('ellipse', { cx: s[0], cy: s[1], rx: 0.35, ry: 0.55, fill: melange(k.c, 0.75, 'b'), opacity: 0.95 }, gc); });
+      el('ellipse', { cx: -2.6, cy: -2.4, rx: 0.9, ry: 1.3, fill: '#fff', opacity: 0.5, transform: 'rotate(10 -2.6 -2.4)' }, gc);
+      el('path', { d: FORMES[1], fill: 'none', stroke: '#000', 'stroke-width': 0.9, 'stroke-linejoin': 'round' }, g);
+      el('path', { d: 'M-3 -4.8 L-1.4 -6.8 L0 -5.2 L1.4 -6.8 L3 -4.8 L0 -3.6 Z', fill: '#1FBF3A', stroke: '#000', 'stroke-width': 0.5, 'stroke-linejoin': 'round' }, g);
+    } else if (col === 2) {
+      const s2 = melange(k.c, 0.45, 'n');
+      [[-1.6, -2.6], [1.8, -1.8], [-0.4, 0.4], [2, 1.6], [-2.2, 2], [0.2, 3.2], [-1.2, -4.2], [1.4, -4]].forEach(function (s) { el('circle', { cx: s[0], cy: s[1], r: 0.28, fill: s2, opacity: 0.75 }, g); });
+      el('path', { d: 'M-0.5 -6.5 L0.5 -6.5 L0.4 -5.7 L-0.4 -5.7 Z', fill: s2, opacity: 0.7 }, g);
+      el('ellipse', { cx: -2, cy: -2.2, rx: 0.9, ry: 1.6, fill: '#fff', opacity: 0.6, transform: 'rotate(15 -2 -2.2)' }, g);
+    } else if (col === 0) {
+      el('ellipse', { cx: -2.4, cy: -4, rx: 1.15, ry: 0.8, fill: '#fff', opacity: 0.6, transform: 'rotate(-35 -2.4 -4)' }, g);
+      el('ellipse', { cx: 2.4, cy: -4, rx: 0.55, ry: 0.4, fill: '#fff', opacity: 0.3, transform: 'rotate(-35 2.4 -4)' }, g);
+    } else {
+      el('ellipse', { cx: -1.4, cy: -2.6, rx: 1.2, ry: 1.1, fill: '#fff', opacity: 0.6, transform: 'rotate(-35 -1.4 -2.6)' }, g);
+    }
+    return g;
+  }
+  function flecheCase(idx, c, parent) {
+    const xy = caseXY(idx), d = FLECHE[c], ang = Math.atan2(d[1], d[0]) * 180 / Math.PI;
+    el('path', { d: 'M-3 -1.1 L0.4 -1.1 L0.4 -2.8 L3.2 0 L0.4 2.8 L0.4 1.1 L-3 1.1 Z', fill: COUL[c].c, transform: 'translate(' + xy[0] + ',' + xy[1] + ') rotate(' + ang + ')' }, parent);
+  }
+  function etoile(cx, cy, r) {
+    let p = '';
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; p += (i ? ' ' : '') + (cx + rr * Math.cos(a)).toFixed(2) + ',' + (cy + rr * Math.sin(a)).toFixed(2); }
+    el('polygon', { points: p, fill: '#fff' });
+  }
+  function dessinerPlateau(actives) {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    defsPions();
+    const vif = function (c) { return actives.indexOf(c) >= 0; };
+    /* cases du circuit, toutes dans la couleur de leur écurie */
+    for (let i = 0; i < 52; i++) {
+      if (START.indexOf(i) >= 0) continue;
+      const c = couleurDeCase(i), xy = PATH[i];
+      const g = el('g', { opacity: vif(c) ? 1 : 0.4 });
+      el('rect', { x: xy[0] * 10 + 0.35, y: xy[1] * 10 + 0.35, width: 9.3, height: 9.3, rx: 1.4, fill: 'none', stroke: COUL[c].c, 'stroke-width': 0.9 }, g);
+    }
+    /* escaliers */
+    for (let c = 0; c < 4; c++) for (let s = 1; s <= 5; s++) {
+      const xy = ESC[c](s);
+      el('rect', { x: xy[0] * 10 + 0.35, y: xy[1] * 10 + 0.35, width: 9.3, height: 9.3, rx: 1.4, fill: 'none', stroke: COUL[c].c, 'stroke-width': 0.9, opacity: vif(c) ? 1 : 0.4 });
+    }
+    /* échelles et toboggans */
+    if (reg.toboggans) {
+      for (let c = 0; c < 4; c++) {
+        const lignes = [[1, 5, VERT, ''], [10, 6, ROSE, '2.2 1.6']];
+        lignes.forEach(function (l) {
+          const pts = [];
+          const sens = l[1] > l[0] ? 1 : -1;
+          for (let o = l[0]; o !== l[1] + sens; o += sens) { const xy = caseXY((START[c] + o) % 52); pts.push(xy[0].toFixed(1) + ',' + xy[1].toFixed(1)); }
+          el('polyline', { points: pts.join(' '), fill: 'none', stroke: l[2], 'stroke-width': 0.9, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'stroke-dasharray': l[3], opacity: 0.9 });
+        });
+        [[1, 5, VERT], [10, 6, ROSE]].forEach(function (l) {
+          const sens = l[1] > l[0] ? 1 : -1, d0 = caseXY((START[c] + l[0]) % 52), d1 = caseXY((START[c] + l[1]) % 52), av = caseXY((START[c] + l[1] - sens) % 52);
+          const ang = Math.atan2(d1[1] - av[1], d1[0] - av[0]) * 180 / Math.PI;
+          el('circle', { cx: d0[0], cy: d0[1], r: 1.5, fill: l[2], stroke: '#000', 'stroke-width': 0.3 });
+          el('path', { d: 'M-4.2 0 L1.6 0 M-1.6 -2.6 L2.6 0 L-1.6 2.6 Z', fill: l[2], stroke: l[2], 'stroke-width': 0.9, 'stroke-linejoin': 'round', transform: 'translate(' + d1[0] + ',' + d1[1] + ') rotate(' + ang + ')' });
+        });
+      }
+    }
+    /* flèches avant l'escalier, départs, étoiles */
+    for (let c = 0; c < 4; c++) {
+      const g0 = el('g', { opacity: vif(c) ? 1 : 0.4 });
+      flecheCase((START[c] + 50) % 52, c, g0);
+      const xy = caseXY(START[c]);
+      el('circle', { cx: xy[0], cy: xy[1], r: 4.1, fill: 'none', stroke: COUL[c].c, 'stroke-width': 1 }, g0);
+    }
+    if (LUDO()) {
+      START.forEach(function (s) {
+        const a = caseXY(s), b = caseXY((s + 47) % 52);
+        etoile(a[0], a[1], 2.5);
+        etoile(b[0], b[1], 3.4);
+      });
+    }
+    /* centre */
+    [[[60, 60], [60, 90], [75, 75]], [[60, 60], [90, 60], [75, 75]], [[90, 60], [90, 90], [75, 75]], [[60, 90], [90, 90], [75, 75]]].forEach(function (t, c) {
+      el('polygon', { points: t.map(function (p) { return p.join(','); }).join(' '), fill: 'none', stroke: COUL[c].c, 'stroke-width': 1, 'stroke-linejoin': 'round', opacity: vif(c) ? 1 : 0.4 });
+    });
+    /* écuries : grosse tête de cheval et quatre emplacements */
+    COUL.forEach(function (k, c) {
+      const x = k.ecurie[0] * 10, y = k.ecurie[1] * 10;
+      const g = el('g', { opacity: vif(c) ? 1 : 0.35 });
+      el('rect', { x: x + 1.5, y: y + 1.5, width: 57, height: 57, rx: 6, fill: 'none', stroke: k.c, 'stroke-width': 1.1 }, g);
+      const h = el('g', { transform: 'translate(' + (x + 9.5) + ',' + (y + 6) + ') scale(0.43)' }, g);
+      teteCheval(h, k.c);
+      SLOT.forEach(function (s) { el('circle', { cx: x + s[0], cy: y + s[1], r: 9, fill: 'rgba(0,0,0,0.55)', stroke: k.c, 'stroke-width': 0.6, 'stroke-dasharray': '1.6 1.4' }, g); });
+    });
+    gRangs = el('g', { id: 'rangs' });
+    gPions = el('g', { id: 'pions' });
+    gCurseur = el('g', { id: 'curseur-g', visibility: 'hidden' });
+  }
+  let gPions = null, gCurseur = null, gRangs = null;
+  /* Gros chiffre du classement dans l'écurie d'un joueur qui a fini. */
+  function afficherRang(col, r) {
+    const e = COUL[col].ecurie, t = el('text', { x: e[0] * 10 + 30, y: e[1] * 10 + 42, 'text-anchor': 'middle', 'font-size': 38, 'font-weight': 700, 'font-family': 'Arial, Helvetica, sans-serif', fill: '#fff', stroke: '#000', 'stroke-width': 1.2, 'paint-order': 'stroke' }, gRangs);
+    t.textContent = r;
+  }
+
+  /* ---------- Dé ---------- */
+  const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
+  function afficherDe(v) {
+    const c = [24, 50, 76];
+    let h = '<svg viewBox="0 0 100 100" aria-hidden="true">';
+    if (v) PIPS[v].forEach(function (k) { h += '<circle cx="' + c[(k - 1) % 3] + '" cy="' + c[Math.floor((k - 1) / 3)] + '" r="11" fill="#fff"/>'; });
+    $('de-face').innerHTML = h + '</svg>';
+    lab($('de'), v ? 'Dé, ' + v : 'Dé');
+  }
+  function couleurDe(cols) {
+    const b = $('de');
+    b.style.setProperty('--c1', COUL[cols[0]].c);
+    b.style.setProperty('--c2', COUL[cols[cols.length > 1 ? 1 : 0]].c);
+    b.classList.toggle('deux', cols.length > 1);
+  }
+
+  /* =====================================================================
+     ÉTAT DE LA PARTIE ET RÈGLES
+     ===================================================================== */
+  const G = { token: 0, pions: [], cur: 0, rang: [], enCours: false, occupe: false, attDe: null, attChoix: null, cands: [], ci: 0, deVal: 0, ajoute: 0 };
+  const vivant = (tk) => tk === G.token;
+  const idxOf = (pw) => (START[pw.col] + pw.p) % 52;
+  const enJeu = (pw) => pw.p >= 0 && pw.p <= 50;
+  function participants() {
+    const l = [];
+    for (let i = 0; i < nbJ(); i++) l.push({ j: i, cols: colsDe(i) });
+    return l;
+  }
+  const nbFini = (col) => G.pions.filter(function (pw) { return pw.col === col && pw.fini; }).length;
+  const capCol = (col) => (LUDO() ? 56 : 56 - nbFini(col));
+  function occupants(idx) { return G.pions.filter(function (pw) { return enJeu(pw) && idxOf(pw) === idx; }); }
+  function majFini(col) {
+    let change = true;
+    while (change) {
+      change = false;
+      const cap = capCol(col);
+      G.pions.forEach(function (pw) {
+        if (pw.col === col && !pw.fini && pw.p === cap) { pw.fini = true; pw.nouveau = true; change = !LUDO(); }
+      });
+    }
+  }
+  const joueurFini = (j) => G.pions.filter(function (pw) { return pw.j === j; }).every(function (pw) { return pw.fini; });
+
+  /* Un pion peut-il se poser sur la case np ? Rend { ok, prise }. */
+  function atterrir(pw, np) {
+    if (np > 50) {
+      if (np === 56 && LUDO()) return { ok: true };
+      const bloc = G.pions.some(function (o) { return o !== pw && o.col === pw.col && o.p === np; });
+      return { ok: !bloc };
+    }
+    const idx = (START[pw.col] + np) % 52;
+    if (LUDO() && SAFE[idx]) return { ok: true };
+    const occ = occupants(idx).filter(function (o) { return o !== pw; });
+    if (!occ.length) return { ok: true };
+    const o = occ[0];
+    if (o.j !== pw.j) return { ok: true, prise: o };
+    if (o.col !== pw.col && deuxCoul() && reg.autoElim) return { ok: true, prise: o };
+    return { ok: false };
+  }
+  function effetEn(pw, np) {
+    if (!reg.toboggans || np < 0 || np > 50) return null;
+    const e = EFF[(START[pw.col] + np) % 52];
+    if (!e) return null;
+    const p2 = np + e.d;
+    if (p2 < 0 || p2 > 50) return null;
+    const a = atterrir(pw, p2);
+    if (!a.ok) return null;
+    return { type: e.type, to: p2, prise: a.prise || null };
+  }
+  /* Le coup d'un pion pour un lancer r, ou null s'il est impossible. */
+  function coup(pw, r) {
+    if (pw.fini) return null;
+    let np;
+    if (pw.p < 0) {
+      if (r !== 6) return null;
+      np = 0;
+    } else if (LUDO()) {
+      np = pw.p + r;
+      if (np > 56) return null;
+    } else if (pw.p < 50) {
+      np = pw.p + r;
+      if (np > 50) return null;
+      for (let q = pw.p + 1; q < np; q++) {
+        if (occupants((START[pw.col] + q) % 52).some(function (o) { return o !== pw; })) return null;
+      }
+    } else {
+      if (r !== pw.p - 49) return null;
+      np = pw.p + 1;
+      if (np > capCol(pw.col)) return null;
+    }
+    const a = atterrir(pw, np);
+    if (!a.ok) return null;
+    const c = { pw: pw, from: pw.p, to: np, prise: a.prise || null, effet: null };
+    c.effet = effetEn(pw, np);
+    return c;
+  }
+  function coupsPossibles(col, r) {
+    const l = [];
+    G.pions.forEach(function (pw) {
+      if (pw.col !== col) return;
+      if (pw.p < 0) { /* un seul pion par écurie suffit */
+        if (G.pions.some(function (o) { return o.col === col && o.p < 0 && o.k < pw.k; })) return;
+      }
+      const c = coup(pw, r);
+      if (c) l.push(c);
+    });
+    return l;
+  }
+
+  /* =====================================================================
+     ROBOTS
+     ===================================================================== */
+  function risque(pw, p) {
+    if (p < 0 || p > 50) return 0;
+    const idx = (START[pw.col] + p) % 52;
+    if (LUDO() && SAFE[idx]) return 0;
+    let r = 0;
+    G.pions.forEach(function (o) {
+      if (o.j === pw.j || o.fini) return;
+      if (enJeu(o)) {
+        const d = (idx - idxOf(o) + 52) % 52;
+        if (d >= 1 && d <= 6) r += 1 / 6;
+      } else if (o.p < 0 && idx === START[o.col]) r += 1 / 12;
+    });
+    return Math.min(1, r);
+  }
+  function exposition(j) {
+    let s = 0;
+    G.pions.forEach(function (q) { if (q.j === j && enJeu(q)) s += risque(q, q.p) * (q.p + 8); });
+    return s;
+  }
+  function evaluer(c, niveau) {
+    const pw = c.pw, arrivee = c.effet ? c.effet.to : c.to;
+    let s = 0;
+    if (niveau === 'Intermédiaire') {
+      if (c.prise) s += 100;
+      if (c.effet && c.effet.prise) s += 90;
+      if (pw.p < 0) s += 60;
+      if (c.to > 50) s += 40;
+      s += pw.p < 0 ? 0 : pw.p * 0.5;
+      return s + Math.random();
+    }
+    const gain = function (x) { return 55 + (x.p + 5) * 1.2 + (x.col === pw.col ? 0 : 0); };
+    if (c.prise) s += c.prise.j !== pw.j ? gain(c.prise) : -150;
+    if (c.effet && c.effet.prise) s += c.effet.prise.j !== pw.j ? gain(c.effet.prise) : -150;
+    if (pw.p < 0) s += 45;
+    if (arrivee > 50) s += 38 + (arrivee - 50) * 2;
+    s += (arrivee - Math.max(pw.p, 0)) * 1.0;
+    if (c.effet) s += c.effet.to - c.to > 0 ? 6 * (c.effet.to - c.to) : 7 * (c.effet.to - c.to);
+    s += (risque(pw, Math.max(pw.p, 0)) - risque(pw, arrivee)) * (arrivee + 8) * 1.6;
+    if (LUDO() && arrivee <= 50 && SAFE[(START[pw.col] + arrivee) % 52]) s += 12;
+    if (arrivee === capCol(pw.col)) s += 40;
+    if (niveau === 'Expert') {
+      const avant = exposition(pw.j), ancien = pw.p, p0 = pw.p;
+      let pr = null;
+      if (c.prise) { pr = c.prise; pr.sauve = pr.p; pr.p = -1; }
+      pw.p = arrivee;
+      const apres = exposition(pw.j);
+      pw.p = ancien; void p0;
+      if (pr) pr.p = pr.sauve;
+      s += (avant - apres) * 0.8;
+      const reste = G.pions.filter(function (q) { return q.j === pw.j && q.p < 0; }).length;
+      if (pw.p < 0 && reste >= 3) s += 10;
+    }
+    return s + Math.random() * 0.4;
+  }
+  function choixRobot(j, coups) {
+    const niv = reg.joueurs[j].niveau;
+    if (coups.length === 1) return coups[0];
+    if (niv === 'Débutant') return coups[rnd(coups.length)];
+    let best = null, bv = -Infinity;
+    coups.forEach(function (c) { const v = evaluer(c, niv); if (v > bv) { bv = v; best = c; } });
+    return best;
+  }
+
+  /* =====================================================================
+     PIONS À L'ÉCRAN
+     ===================================================================== */
+  function positionBase(pw) {
+    if (pw.p < 0) { const e = COUL[pw.col].ecurie, s = SLOT[pw.k]; return [e[0] * 10 + s[0], e[1] * 10 + s[1]]; }
+    if (pw.p <= 50) return caseXY(idxOf(pw));
+    if (pw.p <= 55) { const c = ESC[pw.col](pw.p - 50); return [c[0] * 10 + 5, c[1] * 10 + 5]; }
+    return CENTRE[pw.col];
+  }
+  function placer(pw, x, y, s) {
+    pw.xy = [x, y]; pw.sc = s;
+    pw.el.setAttribute('transform', 'translate(' + x.toFixed(2) + ',' + y.toFixed(2) + ') scale(' + s + ')');
+  }
+  const DEC = [[[0, 0]], [[-4.7, 0], [4.7, 0]], [[-3.7, -3.4], [3.7, -3.4], [0, 3.8]], [[-3.7, -3.7], [3.7, -3.7], [-3.7, 3.7], [3.7, 3.7]]];
+  function majPions() {
+    const groupes = {};
+    G.pions.forEach(function (pw) {
+      if (pw.anime) return;
+      const b = positionBase(pw), cle = pw.p < 0 ? 's' + pw.col + pw.k : b[0] + ',' + b[1];
+      (groupes[cle] = groupes[cle] || []).push(pw);
+    });
+    Object.keys(groupes).forEach(function (cle) {
+      const l = groupes[cle], n = Math.min(4, l.length), d = DEC[n - 1];
+      l.forEach(function (pw, i) {
+        const b = positionBase(pw), o = d[Math.min(i, 3)];
+        placer(pw, b[0] + o[0], b[1] + o[1], (n === 1 ? 1.56 : n === 2 ? 0.78 : 0.6));
+      });
+    });
+    poserCurseur();
+  }
+  function creerPions() {
+    G.pions = [];
+    participants().forEach(function (pa) {
+      pa.cols.forEach(function (col) {
+        for (let k = 0; k < 4; k++) {
+          const g = el('g', { class: 'pion' }, gPions);
+          dessinerPion(g, col, true);
+          el('circle', { r: 6.5, class: 'hit' }, g);
+          const pw = { j: pa.j, col: col, k: k, p: -1, fini: false, el: g, anime: false, xy: [0, 0], sc: 1 };
+          G.pions.push(pw);
+          g.addEventListener('click', function (e) { e.stopPropagation(); toucherPion(pw); });
+        }
+      });
+    });
+    majPions();
+  }
+  function poserCurseur() {
+    if (!gCurseur) return;
+    const cc = G.cands[G.ci], pw = cc && cc.pw;
+    gCurseur.innerHTML = '';
+    if (!pw || !G.attChoix) { gCurseur.setAttribute('visibility', 'hidden'); return; }
+    gCurseur.setAttribute('visibility', 'visible');
+    const g = el('g', { class: 'curseur-pion', transform: 'translate(' + pw.xy[0] + ',' + pw.xy[1] + ') scale(' + (pw.sc * 1.32) + ')' }, gCurseur);
+    couleurDe([pw.col]);
+    el('path', { d: FORMES[pw.col], fill: 'none', stroke: '#000', 'stroke-width': 2.8, 'stroke-linejoin': 'round' }, g);
+    el('path', { d: FORMES[pw.col], fill: 'none', stroke: '#fff', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, g);
+  }
+  function versTop(pw) { gPions.appendChild(pw.el); }
+  function anim(pw, x1, y1, ms, saut) {
+    return new Promise(function (res) {
+      if (RAPIDE || ms <= 0) { placer(pw, x1, y1, pw.sc); res(); return; }
+      const x0 = pw.xy[0], y0 = pw.xy[1], t0 = performance.now();
+      const f = function (now) {
+        const u = Math.min(1, (now - t0) / ms);
+        placer(pw, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - (saut ? 2.4 * Math.sin(Math.PI * u) : 0), pw.sc);
+        if (u < 1) requestAnimationFrame(f); else res();
+      };
+      requestAnimationFrame(f);
+    });
+  }
+  const MS_CASE = 500;
+  function cible(pw) { const b = positionBase(pw); return [b[0], b[1]]; }
+
+  /* Exécute un coup avec son animation et ses sons. */
+  async function renvoyer(o) {
+    jouer(sonElimination);
+    o.p = -1; o.anime = true;
+    const b = positionBase(o);
+    await anim(o, b[0], b[1], 420, false);
+    o.anime = false;
+    majPions();
+    await attendre(350);
+  }
+  async function executer(c, tk) {
+    const pw = c.pw;
+    let rejoue = !!(c.prise || (c.effet && c.effet.prise));
+    G.cands = []; G.attChoix = null; poserCurseur();
+    pw.anime = true; versTop(pw); pw.sc = 1.56; couleurDe([pw.col]);
+    if (c.from < 0) {
+      jouer(sonSortiePion);
+      pw.p = 0;
+      const b = cible(pw);
+      await anim(pw, b[0], b[1], 600, true);
+      if (!vivant(tk)) return rejoue;
+      if (c.prise) { pw.anime = false; await renvoyer(c.prise); pw.anime = true; }
+      await attendre(RAPIDE ? 0 : 800);
+    } else {
+      for (let q = c.from + 1; q <= c.to; q++) {
+        jouer(sonGalop);
+        pw.p = q;
+        const b = cible(pw);
+        await anim(pw, b[0], b[1], MS_CASE, true);
+        if (!vivant(tk)) return rejoue;
+      }
+      if (c.prise) { await renvoyer(c.prise); if (!vivant(tk)) return rejoue; }
+    }
+    if (c.effet) {
+      await attendre(150);
+      jouer(sonGlisse, c.effet.type === 'echelle');
+      pw.p = c.effet.to;
+      const b = cible(pw);
+      await anim(pw, b[0], b[1], 900, false);
+      if (!vivant(tk)) return rejoue;
+      if (c.effet.prise) await renvoyer(c.effet.prise);
+    }
+    pw.anime = false;
+    if (LUDO() && c.from >= 0 && pw.p <= 50 && SAFE[idxOf(pw)] && !c.effet) { jouer(sonEtoile); await attendre(900); }
+    const avant = G.pions.filter(function (x) { return x.fini; }).length;
+    majFini(pw.col);
+    majPions();
+    if (G.pions.filter(function (x) { return x.fini; }).length > avant) { rejoue = true; jouer(sonDixMille); await attendre(2200); }
+    return rejoue;
+  }
+
+  /* =====================================================================
+     DÉROULEMENT D'UNE PARTIE
+     ===================================================================== */
+  let silence = false;
+  function focusSilencieux(e) { silence = true; try { e.focus(); } finally { silence = false; } }
+  const humain = (j) => reg.joueurs[j].type === 'humain';
+  const pause = (ms) => attendre(ms);
+
+  function lancerDe(tk, j) {
+    return new Promise(function (resolve) {
+      const lancer = async function () {
+        G.attDe = null; $('de').classList.remove('attend');
+        let v = 1 + rnd(6);
+        if (window.__des && window.__des.length) v = window.__des.shift();
+        jouer(sonLancer, 5);
+        if (!RAPIDE) {
+          for (let i = 0; i < 8; i++) { afficherDe(1 + rnd(6)); await attendre(75); if (!vivant(tk)) return; }
+        }
+        afficherDe(v);
+        G.deVal = v;
+        await attendre(250);
+        resolve(v);
+      };
+      if (humain(j)) { G.attDe = lancer; $('de').classList.add('attend'); try { $('de').focus(); } catch (e) { /* rien */ } }
+      else attendre(700).then(lancer);
+    });
+  }
+  function triCands(coups) {
+    return coups.slice().sort(function (a, b) { return a.from - b.from || a.pw.col - b.pw.col; });
+  }
+  function choisirHumain(coups) {
+    return new Promise(function (resolve) {
+      G.cands = triCands(coups); G.ci = 0;
+      G.attChoix = resolve;
+      poserCurseur();
+    });
+  }
+  function valider() {
+    const f = G.attChoix;
+    if (!f) return;
+    const c = G.cands[G.ci];
+    G.attChoix = null;
+    f(c);
+  }
+  function actionA() {
+    const t = Date.now();
+    if (t - (actionA.t || 0) < 250) return;
+    actionA.t = t;
+    if (G.attDe) { G.attDe(); return; }
+    if (G.attChoix) valider();
+  }
+  function actionB(sens) {
+    const t = Date.now();
+    if (t - (actionB.t || 0) < 200) return;
+    actionB.t = t;
+    if (!G.attChoix || G.cands.length < 2) return;
+    G.ci = (G.ci + (sens || 1) + G.cands.length) % G.cands.length;
+    jouer(sonTic);
+    poserCurseur();
+  }
+  function toucherPion(pw) {
+    if (!G.attChoix) return;
+    const i = G.cands.findIndex(function (c) { return c.pw === pw; });
+    if (i < 0) return;
+    G.ci = i;
+    valider();
+  }
+
+  const coulFinie = (col) => G.pions.every(function (pw) { return pw.col !== col || pw.fini; });
+  async function tourDe(tk, j, col) {
+    if (window.__ordreLog) window.__ordreLog.push(col);
+    couleurDe([col]);
+    afficherDe(0);
+    const qui = nom(j) + (nbJ() > 1 ? ', ' + COUL[col].nom.toLowerCase() : '');
+    await dire('Au tour de ' + qui + '.', { court: true });
+    if (!vivant(tk)) return;
+    let encore = true;
+    while (encore && vivant(tk) && !coulFinie(col)) {
+      const v = await lancerDe(tk, j);
+      if (!vivant(tk)) return;
+      dire(humain(j) ? String(v) : nom(j) + ', ' + v, { court: true });
+      const coups = coupsPossibles(col, v);
+      if (!coups.length) {
+        await attendre(650);
+        if (!vivant(tk)) return;
+        encore = v === 6;
+        continue;
+      }
+      let choix;
+      if (coups.length === 1) { await attendre(600); choix = coups[0]; }
+      else if (humain(j)) { choix = await choisirHumain(coups); }
+      else { await attendre(500); choix = choixRobot(j, coups); }
+      if (!vivant(tk)) return;
+      const rejoue = await executer(choix, tk);
+      if (!vivant(tk)) return;
+      encore = v === 6 || rejoue;
+      if (encore && !coulFinie(col)) await attendre(400);
+    }
+  }
+  async function boucleJeu(tk) {
+    G.ordre = ordreCouleurs(); G.ti = 0;
+    while (vivant(tk)) {
+      const restants = participants().filter(function (p) { return G.rang.indexOf(p.j) < 0; });
+      if (restants.length <= 1) {
+        if (restants.length === 1) G.rang.push(restants[0].j);
+        await finPartie(tk);
+        return;
+      }
+      const col0 = G.ordre[G.ti % G.ordre.length], j = proprietaire(col0);
+      G.ti++;
+      if (G.rang.indexOf(j) >= 0) continue;
+      /* Couleur terminée : le joueur joue son autre couleur pendant ce tour. */
+      const col = coulFinie(col0) ? colsDe(j).filter(function (c) { return !coulFinie(c); })[0] : col0;
+      if (col === undefined) continue;
+      G.cur = col;
+      await tourDe(tk, j, col);
+      if (!vivant(tk)) return;
+      if (joueurFini(j) && G.rang.indexOf(j) < 0) {
+        G.rang.push(j);
+        const r = G.rang.length;
+        if (nbJ() > 2) colsDe(j).forEach(function (c) { afficherRang(c, r); });
+        await dire(nom(j) + ' a terminé ' + (r === 1 ? 'premier' : r + ' ème') + '.', { court: true });
+      }
+    }
+  }
+
+  /* ---------- Fin de partie ---------- */
+  const ORD = ['', 'Premier', 'Deuxième', 'Troisième', 'Quatrième'];
+  function classement() { return G.rang.map(function (j, k) { return { j: j, n: nom(j), r: k + 1 }; }); }
+  function construireFin() {
+    const l = classement();
+    const box = $('liste-fin');
+    box.innerHTML = '';
+    l.forEach(function (x) {
+      const d = document.createElement('div');
+      d.className = 'nav';
+      d.tabIndex = 0;
+      d.setAttribute('role', 'group');
+      d.textContent = x.r + '. ' + x.n;
+      lab(d, ORD[x.r] + ', ' + x.n);
+      box.appendChild(d);
+    });
+    const g = $('gagnant');
+    g.textContent = l[0].n.toUpperCase() + ' A GAGNÉ !';
+    lab(g, l[0].n + ' a gagné');
+  }
+  let defiSuite = false;
+  async function finPartie(tk) {
+    G.enCours = false; G.occupe = true;
+    const l = classement();
+    construireFin();
+    const inf = $('info-fin'), okb = $('ok-fin');
+    let vocal = '';
+    inf.hidden = true; defiSuite = false;
+    okb.textContent = 'OK'; lab(okb, 'OK');
+    if (enDefi) {
+      const gagne = l[0].j === 0, e = etapeDefi, dernier = e >= DEFIS.length - 1;
+      let info;
+      if (gagne && dernier) { etapeDefi = 0; $('gagnant').textContent = 'GRANDE CHAMPIONNE !'; lab($('gagnant'), 'Grande championne'); info = 'Tu as battu tous les adversaires du défi.'; vocal = ' Bravo ! Tu es la grande championne !'; }
+      else if (gagne) { etapeDefi++; defiSuite = true; info = 'Étape ' + (e + 1) + ' réussie. Prochaine étape : ' + (e + 2) + ' sur ' + DEFIS.length + '.'; vocal = ' Étape réussie. Prochaine étape, ' + (e + 2) + ' sur ' + DEFIS.length + '.'; okb.textContent = 'Étape suivante'; lab(okb, 'Étape suivante'); }
+      else { etapeDefi = 0; info = 'Perdu à l’étape ' + (e + 1) + '. Le défi recommence.'; vocal = ' Perdu. Le défi recommence.'; }
+      sauverEtape();
+      inf.textContent = info; lab(inf, info); inf.hidden = false;
+    }
+    show('fin');
+    focusSilencieux($('ok-fin'));
+    jouer(sonVictoire);
+    await attendre(3600);
+    if (!vivant(tk)) return;
+    await dire('Fin de la partie. ' + l.map(function (x) { return ORD[x.r] + ', ' + x.n + '.'; }).join(' ') + ' ' + l[0].n + ' a gagné !' + vocal);
+    G.occupe = false;
+  }
+
+  /* =====================================================================
+     ÉCRANS
+     ===================================================================== */
+  const VUES = ['accueil', 'partie', 'reglages', 'fin'];
+  const vueOuverte = (v) => !!$('v-' + v) && !$('v-' + v).hidden;
+  function show(v) {
+    VUES.forEach(function (x) { $('v-' + x).hidden = x !== v; });
+    $('haut').hidden = v !== 'accueil';
+    $('engrenage').hidden = v !== 'accueil';
+  }
+  function abandonner() {
+    G.token++;
+    G.enCours = false; G.occupe = false; G.attDe = null; G.attChoix = null; G.cands = [];
+    $('de').classList.remove('attend');
+    taire();
+  }
+  const DEFIS = [
+    { adv: ['Débutant'], mode: 'classique', tob: false, auto: false, c2: false },
+    { adv: ['Intermédiaire'], mode: 'ludo', tob: false, auto: false, c2: false },
+    { adv: ['Pro'], mode: 'classique', tob: true, auto: false, c2: false },
+    { adv: ['Débutant', 'Intermédiaire'], mode: 'ludo', tob: true, auto: false, c2: false },
+    { adv: ['Intermédiaire'], mode: 'classique', tob: false, auto: true, c2: true },
+    { adv: ['Pro'], mode: 'ludo', tob: true, auto: false, c2: true },
+    { adv: ['Expert'], mode: 'ludo', tob: true, auto: true, c2: true }
+  ];
+  let sauvegardeReg = null, enDefi = false;
+  function restaurerReg() {
+    if (sauvegardeReg) {
+      reg.paire = sauvegardeReg.paire; reg.config = sauvegardeReg.config; reg.mode = sauvegardeReg.mode; reg.toboggans = sauvegardeReg.tob; reg.autoElim = sauvegardeReg.auto;
+      sauvegardeReg.joueurs.forEach(function (p, i) { reg.joueurs[i].type = p.type; reg.joueurs[i].niveau = p.niveau; reg.joueurs[i].nom = p.nom; reg.joueurs[i].coul = p.coul; });
+    }
+    sauvegardeReg = null; enDefi = false;
+  }
+  function majAccueil() {
+    const n = $('nouvelle'), m = reg.mode === 'defi' ? 'défi' + (etapeDefi > 0 ? ', étape ' + (etapeDefi + 1) + ' sur ' + DEFIS.length : '') : MODE_TXT[reg.mode].toLowerCase();
+    n.innerHTML = 'NOUVELLE PARTIE<small>Mode ' + m + '</small>';
+    lab(n, 'Nouvelle partie, mode ' + m);
+  }
+  async function demarrerPartie(intro) {
+    abandonner();
+    const tk = G.token;
+    fixCoul();
+    G.rang = []; G.cur = 0; G.ti = 0;
+    dessinerPlateau([].concat.apply([], participants().map(function (p) { return p.cols; })));
+    creerPions();
+    afficherDe(0);
+    couleurDe([ordreCouleurs()[0]]);
+    G.enCours = true;
+    show('partie');
+    if (intro) {
+      G.occupe = true;
+      if (lecteur()) { await attendre(1800); if (!vivant(tk)) return; }
+      await dire(intro);
+      if (!vivant(tk)) return;
+      G.occupe = false;
+    }
+    boucleJeu(tk).catch(function (e) { if (window.__debug) console.error(e.stack); });
+  }
+  function lancerEtapeDefi() {
+    if (!sauvegardeReg) sauvegardeReg = { paire: reg.paire, config: reg.config, mode: reg.mode, tob: reg.toboggans, auto: reg.autoElim, joueurs: reg.joueurs.map(function (p) { return { type: p.type, niveau: p.niveau, nom: p.nom, coul: p.coul }; }) };
+    const e = DEFIS[etapeDefi], adv = e.adv;
+    reg.config = e.c2 ? 1 : (adv.length === 1 ? 0 : 2);
+    reg.mode = e.mode; reg.toboggans = e.tob; reg.autoElim = e.auto; reg.paire = reg.joueurs[0].coul % 2;
+    reg.joueurs[0].type = 'humain';
+    adv.forEach(function (n, i) { reg.joueurs[i + 1].type = 'robot'; reg.joueurs[i + 1].niveau = n; reg.joueurs[i + 1].nom = ''; });
+    fixCoul();
+    enDefi = true;
+    return demarrerPartie('Défi, étape ' + (etapeDefi + 1) + ' sur ' + DEFIS.length + ', contre ' + adv.map(affNiv).join(' et ') + '. Mode ' + MODE_TXT[e.mode].toLowerCase() + (e.tob ? ', avec toboggans et échelles' : '') + (e.auto ? ', avec auto-élimination' : '') + (e.c2 ? ', deux couleurs par joueur' : '') + '.');
+  }
+  function nouvellePartie() {
+    try { if (!RAPIDE) ac(); } catch (e) { /* sans son */ }
+    restaurerReg();
+    if (reg.mode === 'defi') { lancerEtapeDefi().catch(function () { }); return; }
+    demarrerPartie('').catch(function () { });
+  }
+  function annonceAccueil() {
+    setTimeout(function () { try { $('nouvelle').focus(); } catch (e) { /* rien */ } }, lecteur() ? 2600 : 500);
+  }
+  function retourAccueil() {
+    abandonner();
+    restaurerReg();
+    show('accueil');
+    majAccueil();
+    $('nouvelle').focus();
+  }
+  function suiteFin() {
+    if (enDefi && defiSuite) { defiSuite = false; lancerEtapeDefi().catch(function () { }); return; }
+    retourAccueil();
+  }
+
+  /* ---------- Paramètres ---------- */
+  function btnReglage(id) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn reglage nav'; b.id = id;
+    $('r-liste').appendChild(b);
+    return b;
+  }
+  const rMode = btnReglage('r-mode'), rEtape = btnReglage('r-etape'), rTob = btnReglage('r-tob');
+  const rConf = btnReglage('r-conf'), rAuto = btnReglage('r-auto');
+  const rType = [], rNom = [], rIn = [], rNiv = [], rCoul = [];
+  for (let i = 0; i < 4; i++) {
+    rType.push(btnReglage('r-type-' + i));
+    rNom.push(btnReglage('r-nom-' + i));
+    const inp = document.createElement('input');
+    inp.type = 'text'; inp.id = 'r-in-' + i; inp.className = 'saisie nav'; inp.maxLength = 14; inp.hidden = true;
+    inp.setAttribute('autocomplete', 'off'); inp.setAttribute('autocapitalize', 'words'); inp.placeholder = 'Joueur';
+    $('r-liste').appendChild(inp);
+    rIn.push(inp);
+    rNiv.push(btnReglage('r-niv-' + i));
+    rCoul.push(btnReglage('r-coul-' + i));
+  }
+  const rCadres = btnReglage('r-cadres');
+  let edition = null;
+  function majReglages() {
+    const defi = reg.mode === 'defi';
+    fixCoul();
+    rMode.textContent = 'Mode : ' + MODE_TXT[reg.mode];
+    lab(rMode, 'Mode, ' + MODE_TXT[reg.mode].toLowerCase());
+    rTob.hidden = defi;
+    rMode.dataset.x = '';
+    rTob.textContent = 'Toboggans et échelles : ' + (reg.toboggans ? 'activés' : 'désactivés');
+    lab(rTob, 'Toboggans et échelles, ' + (reg.toboggans ? 'activés' : 'désactivés'));
+    rEtape.hidden = !(defi && etapeDefi > 0);
+    rEtape.textContent = 'Recommencer le défi (étape ' + (etapeDefi + 1) + ')';
+    lab(rEtape, 'Recommencer le défi depuis le début. Vous êtes à l’étape ' + (etapeDefi + 1));
+    rConf.hidden = defi;
+    rConf.textContent = 'Joueurs : ' + CONFIGS[reg.config].txt;
+    lab(rConf, 'Joueurs, ' + CONFIGS[reg.config].txt);
+    rAuto.hidden = defi || !deuxCoul();
+    rAuto.textContent = 'Auto-élimination : ' + (reg.autoElim ? 'activée' : 'désactivée');
+    lab(rAuto, 'Auto-élimination, ' + (reg.autoElim ? 'activée' : 'désactivée'));
+    const nbDefi = defi ? 1 + DEFIS[etapeDefi].adv.length : nbJ();
+    for (let i = 0; i < 4; i++) {
+      const p = reg.joueurs[i], robot = p.type === 'robot';
+      const absent = i >= nbDefi;
+      rType[i].hidden = absent || (defi && i === 0);
+      rType[i].textContent = 'Participant ' + (i + 1) + ' : ' + (robot ? 'Robot' : 'Humain');
+      lab(rType[i], 'Participant ' + (i + 1) + ', ' + (robot ? 'robot' : 'humain'));
+      rNom[i].hidden = absent || (robot && !defi) || (defi && i > 0) || edition === i;
+      rNom[i].textContent = 'Nom : ' + nom(i);
+      lab(rNom[i], 'Nom du participant ' + (i + 1) + ', ' + nom(i));
+      rIn[i].hidden = edition !== i;
+      lab(rIn[i], 'Nom du participant ' + (i + 1) + '. Saisissez le nom puis validez.');
+      rNiv[i].hidden = absent || !robot || defi;
+      rNiv[i].textContent = 'Niveau : ' + affNiv(p.niveau);
+      lab(rNiv[i], 'Niveau du participant ' + (i + 1) + ', ' + affNiv(p.niveau).toLowerCase());
+      rCoul[i].hidden = absent || i > 0;
+      const cols = colsDe(i), cnoms = cols.map(function (c) { return COUL[c].nom; }).join(' et ');
+      rCoul[i].textContent = (cols.length > 1 ? 'Couleurs : ' : 'Couleur : ') + cnoms;
+      lab(rCoul[i], 'Participant ' + (i + 1) + ', ' + (cols.length > 1 ? 'couleurs ' : 'couleur ') + nomsCoul(cols));
+      const cc = colsDe(i).map(function (c) { return COUL[c].nom.toLowerCase(); }).join(' et ');
+      rType[i].textContent = 'Participant ' + (i + 1) + ' (' + cc + ') : ' + (robot ? 'Robot' : 'Humain');
+      lab(rType[i], 'Participant ' + (i + 1) + ', ' + cc + ', ' + (robot ? 'robot' : 'humain'));
+    }
+    rCadres.textContent = 'Encadrés blancs : ' + (reg.cadres ? 'activés' : 'désactivés');
+    lab(rCadres, 'Encadrés blancs, ' + (reg.cadres ? 'activés' : 'désactivés'));
+    document.body.classList.toggle('sans-cadre', !reg.cadres);
+  }
+  function changer(e, fn, opt) {
+    surClic(e, function () {
+      fn();
+      sauver();
+      majReglages();
+      dire(e.getAttribute('data-parle'), opt);
+    });
+  }
+  changer(rMode, function () { reg.mode = MODES[(MODES.indexOf(reg.mode) + 1) % MODES.length]; });
+  changer(rTob, function () { reg.toboggans = !reg.toboggans; });
+  changer(rConf, function () { reg.config = (reg.config + 1) % CONFIGS.length; });
+  changer(rAuto, function () { reg.autoElim = !reg.autoElim; });
+  surClic(rEtape, function () { etapeDefi = 0; sauverEtape(); majReglages(); dire('Défi remis au début.'); focusSilencieux(rMode); });
+  for (let i = 0; i < 4; i++) {
+    changer(rType[i], function () { reg.joueurs[i].type = reg.joueurs[i].type === 'robot' ? 'humain' : 'robot'; });
+    changer(rNiv[i], function () { reg.joueurs[i].niveau = NIVEAUX[(NIVEAUX.indexOf(reg.joueurs[i].niveau) + 1) % NIVEAUX.length]; });
+    changer(rCoul[i], function () {
+      if (i > 0) return;
+      if (deuxCoul() && reg.mode !== 'defi') { reg.paire = 1 - reg.paire; return; }
+      reg.joueurs[0].coul = (reg.joueurs[0].coul + 1) % 4;
+    });
+  }
+  surClic(rCadres, function () {
+    reg.cadres = !reg.cadres;
+    sauver();
+    majReglages();
+    dire(rCadres.getAttribute('data-parle'));
+  });
+  function debutEdition(i) {
+    edition = i;
+    majReglages();
+    rIn[i].value = reg.joueurs[i].nom || '';
+    focusSilencieux(rIn[i]);
+    try { rIn[i].select(); } catch (e) { /* rien */ }
+    dire('Nom du participant ' + (i + 1) + '. Saisissez le nom puis validez.');
+  }
+  function finEdition(refocus) {
+    if (edition === null) return;
+    const i = edition;
+    let v = rIn[i].value.replace(/\s+/g, ' ').trim().slice(0, 14);
+    if (!v && i === 0) v = 'Vanessa';
+    reg.joueurs[i].nom = v;
+    edition = null;
+    sauver();
+    majReglages();
+    if (refocus) focusSilencieux(rNom[i]);
+    dire('Nom du participant ' + (i + 1) + ', ' + nom(i));
+  }
+  for (let i = 0; i < 4; i++) {
+    surClic(rNom[i], function () { debutEdition(i); });
+    rIn[i].addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); finEdition(true); } });
+    rIn[i].addEventListener('blur', function () { finEdition(false); });
+  }
+  function ouvrirReglages() {
+    abandonner();
+    restaurerReg();
+    majReglages();
+    show('reglages');
+    focusSilencieux(rMode);
+    dire('Paramètres. ' + rMode.getAttribute('data-parle'));
+  }
+
+  surClic($('nouvelle'), nouvellePartie);
+  surClic($('engrenage'), ouvrirReglages);
+  surClic($('de'), actionA);
+  surClic($('ok-reglages'), function () { sauver(); retourAccueil(); });
+  surClic($('ok-fin'), suiteFin);
+
+  /* =====================================================================
+     NAVIGATION (flèches + OK dans les menus ; touches et manette dans la partie)
+     ===================================================================== */
+  function navItems() {
+    return Array.prototype.filter.call(document.querySelectorAll('.nav'), function (e) { return e.getClientRects().length > 0; });
+  }
+  document.addEventListener('focusin', function (e) {
+    const t = e.target;
+    if (!t.classList || !t.classList.contains('nav') || silence || lecteur()) return;
+    dire(t.getAttribute('data-parle') || t.textContent.trim(), { court: true });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (vueOuverte('partie')) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) actionA(); }
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PionSuivant') { e.preventDefault(); if (!e.repeat) actionB(1); }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); if (!e.repeat) actionB(-1); }
+      return;
+    }
+    const act = document.activeElement;
+    if (act && act.tagName === 'INPUT' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    if (!e.repeat && e.key === '5') {
+      e.preventDefault();
+      if (vueOuverte('reglages')) $('ok-reglages').click(); else if (vueOuverte('accueil')) $('engrenage').click();
+      return;
+    }
+    const items = navItems();
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!items.length) return;
+      if (i < 0) items[0].focus();
+      else if (i >= items.length - 1) { jouer(sonButee); items[i].focus(); }
+      else items[i + 1].focus();
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!items.length) return;
+      if (i <= 0) { jouer(sonButee); items[0].focus(); }
+      else items[i - 1].focus();
+    } else if ((e.key === 'Enter' || e.key === ' ') && i >= 0) {
+      e.preventDefault();
+      if (!e.repeat) items[i].click();
+    }
+  });
+  document.addEventListener('keyup', function (e) { if (e.key === ' ') e.preventDefault(); });
+
+  /* ---------- Manette de jeu ----------
+     Dans la partie : A (bouton de droite) = lancer le dé / valider, B (bouton du bas) = pion suivant,
+     croix directionnelle = pion suivant ou précédent. Start deux fois de suite = retour à l'accueil. */
+  let touchePhys = 0;
+  document.addEventListener('keydown', function (e) { if (e.isTrusted) touchePhys = Date.now(); }, true);
+  const memManette = {};
+  let boucleManette = false, dernierStart = 0;
+  function envoyerTouche(key) {
+    const t0 = Date.now();
+    setTimeout(function () {
+      if (touchePhys >= t0 - 40) return;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true }));
+    }, 80);
+  }
+  function lireManettes() {
+    try { lireManettesUnique(); } catch (err) { console.error(err); }
+    requestAnimationFrame(lireManettes);
+  }
+  function lireManettesUnique() {
+    const liste = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (let g = 0; g < liste.length; g++) {
+      const gp = liste[g];
+      if (!gp || !gp.connected) continue;
+      const b = function (i) { return !!(gp.buttons[i] && gp.buttons[i].pressed); };
+      const ax = gp.axes || [];
+      const etat = {
+        ArrowUp: b(12) || ax[1] < -0.6, ArrowDown: b(13) || ax[1] > 0.6,
+        ArrowLeft: b(14) || ax[0] < -0.6, ArrowRight: b(15) || ax[0] > 0.6,
+        A: b(1), B: b(0), Start: b(9)
+      };
+      const mem = memManette[gp.index] || (memManette[gp.index] = {});
+      Object.keys(etat).forEach(function (k) {
+        if (etat[k] && !mem[k]) {
+          const enPartie = vueOuverte('partie');
+          if (k === 'A') { if (enPartie) actionA(); else envoyerTouche('Enter'); }
+          else if (k === 'B') { if (enPartie) actionB(1); }
+          else if (k === 'Start') {
+            if (enPartie) {
+              const t = Date.now();
+              if (t - dernierStart < 2500) { dernierStart = 0; retourAccueil(); }
+              else { dernierStart = t; dire('Appuyez encore sur Start pour quitter la partie.', { court: true }); }
+            }
+          } else if (enPartie) { if (k === 'ArrowRight' || k === 'ArrowDown') actionB(1); else actionB(-1); }
+          else envoyerTouche(k);
+        }
+        mem[k] = etat[k];
+      });
+    }
+  }
+  function demarrerManette() { if (!boucleManette) { boucleManette = true; requestAnimationFrame(lireManettes); } }
+  window.addEventListener('gamepadconnected', demarrerManette);
+  try { if (navigator.getGamepads && Array.prototype.some.call(navigator.getGamepads(), Boolean)) demarrerManette(); } catch (e) { /* rien */ }
+
+  /* ---------- Démarrage ---------- */
+  majReglages();
+  majAccueil();
+  show('accueil');
+  annonceAccueil();
+  try { if (!RAPIDE && natif()) ac(); } catch (e) { /* sans son */ }
+  if (lecteur()) {
+    Array.prototype.forEach.call(document.querySelectorAll('.nav'), function (e) { if (e.tagName !== 'INPUT') e.setAttribute('role', 'group'); });
+  }
+  if (RAPIDE || window.__test) window.__chev = { reg: reg, G: G, coup: coup, coupsPossibles: coupsPossibles, nom: nom, PATH: PATH, START: START, actionA: actionA, actionB: actionB, demarrerPartie: demarrerPartie, nouvellePartie: nouvellePartie, majReglages: majReglages, majPions: majPions, EFF: EFF, SAFE: SAFE };
+})();
+</script>
+</body>
+</html>
