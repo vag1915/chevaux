@@ -668,62 +668,35 @@ body.sans-cadre .cadre-de:focus { outline: none; }
     el('path', { d: 'M22 96 C28 98 33 94 36 88', fill: 'none', stroke: '#000', 'stroke-width': 1.4, opacity: 0.6, 'stroke-linecap': 'round' }, g);
     return g;
   }
-  /* Formes des pions, pointe en bas : violet = cœur, orange = losange, jaune = feuille, bleu = goutte. */
-  const FORMES = [
-    'M0 6.5 C-1.5 2.6 -4.5 -0.6 -4.5 -3.4 C-4.5 -5 -3.6 -6.2 -2.2 -6.2 C-0.9 -6.2 0 -5.9 0 -5.1 C0 -5.9 0.9 -6.2 2.2 -6.2 C3.6 -6.2 4.5 -5 4.5 -3.4 C4.5 -0.6 1.5 2.6 0 6.5 Z',
-    'M0 6.6 C-2.6 4.8 -4.6 1.2 -4.4 -2.4 C-4.2 -4.6 -1.8 -5.2 0 -4.6 C1.8 -5.2 4.2 -4.6 4.4 -2.4 C4.6 1.2 2.6 4.8 0 6.6 Z',
-    'M0 6.8 C-0.9 6.3 -1.3 5.5 -2.4 4.7 C-4.8 3 -4.9 -2.6 -2.6 -4.7 C-1.6 -5.6 -0.9 -5.7 -0.55 -6.5 L0.55 -6.5 C0.9 -5.7 1.6 -5.6 2.6 -4.7 C4.9 -2.6 4.8 3 2.4 4.7 C1.3 5.5 0.9 6.3 0 6.8 Z',
-    'M0 6.4 L-3.2 0.4 A3.9 4.2 0 1 1 3.2 0.4 Z'
+  /* Formes des pions (adaptées aux cases larges) : violet = fleur, rouge = cœur large, jaune = éventail festonné, bleu = nuage. */
+  const PARTS = [
+    [0, 60, 120, 180, 240, 300].map(function (a) { return ['ellipse', { cx: 0, cy: -3.6, rx: 2.5, ry: 3.4, transform: 'rotate(' + a + ')' }]; }).concat([['circle', { cx: 0, cy: 0, r: 2.6 }]]),
+    [['path', { d: 'M0 4.6 C-1.5 3.6 -7 0.8 -7 -2.2 C-7 -4.4 -5.6 -5.4 -3.8 -5.4 C-2.2 -5.4 -0.8 -4.6 0 -3.4 C0.8 -4.6 2.2 -5.4 3.8 -5.4 C5.6 -5.4 7 -4.4 7 -2.2 C7 0.8 1.5 3.6 0 4.6 Z' }]],
+    [['path', { d: 'M0 4.4 L-6.75 0.50 Q-6.66 -1.19 -5.01 -1.58 Q-4.35 -3.13 -2.67 -2.93 Q-1.51 -4.17 0.00 -3.40 Q1.51 -4.17 2.67 -2.93 Q4.35 -3.13 5.01 -1.58 Q6.66 -1.19 6.75 0.50 Z', transform: 'translate(0 -0.8)' }]],
+    [['circle', { cx: -3.6, cy: 1.2, r: 3.2 }], ['circle', { cx: -0.8, cy: -1.2, r: 3.8 }], ['circle', { cx: 3.2, cy: 0.4, r: 3.2 }], ['rect', { x: -3.6, y: 0.6, width: 7.4, height: 3.8, rx: 1.8 }]]
   ];
+  const HL = [[-2.2, -4.4, 1.1, 0.8], [-3.9, -3.3, 1.5, 0.9], [-3.2, -2, 1.8, 0.7], [-2.6, -3.2, 1.6, 0.9]];
   function defsPions() {
     const d = el('defs');
-    const cp = el('clipPath', { id: 'cl-fraise' }, d);
-    el('path', { d: FORMES[1] }, cp);
-    /* Cœur : pierre précieuse (rubis violet) — dégradé profond, lumière de fond, reflets nets, sans facettes. */
-    const gl = el('linearGradient', { id: 'gem-l', x1: 0.15, y1: 0, x2: 0.85, y2: 1 }, d);
-    [[0, '#E3B8FF'], [0.22, '#A24BF0'], [0.55, '#7010C8'], [0.85, '#4A0A94'], [1, '#2E0666']].forEach(function (s) { el('stop', { offset: s[0], 'stop-color': s[1] }, gl); });
-    const gb = el('radialGradient', { id: 'gem-b', cx: 0.62, cy: 0.78, r: 0.5 }, d);
-    el('stop', { offset: 0, 'stop-color': '#E9B5FF', 'stop-opacity': 0.85 }, gb); el('stop', { offset: 1, 'stop-color': '#E9B5FF', 'stop-opacity': 0 }, gb);
-    const cg = el('clipPath', { id: 'cl-coeur' }, d); el('path', { d: FORMES[0] }, cg);
     COUL.forEach(function (k, i) {
-      const g = el('radialGradient', { id: 'gp' + i, cx: 0.35, cy: 0.3, r: 0.8 }, d);
+      const g = el('radialGradient', { id: 'gpu' + i, gradientUnits: 'userSpaceOnUse', cx: -2.5, cy: -3, r: 11 }, d);
       el('stop', { offset: 0, 'stop-color': melange(k.c, 0.6, 'b') }, g);
       el('stop', { offset: 0.5, 'stop-color': k.c }, g);
       el('stop', { offset: 1, 'stop-color': melange(k.c, 0.5, 'n') }, g);
     });
   }
   function dessinerPion(parent, col, plein) {
-    const g = el('g', {}, parent), k = COUL[col];
-    el('path', { d: FORMES[col], fill: plein ? 'url(#gp' + col + ')' : 'none', stroke: '#000', 'stroke-width': 0.9, 'stroke-linejoin': 'round' }, g);
-    if (col === 1) {
-      const gc = el('g', { 'clip-path': 'url(#cl-fraise)' }, g);
-      [[-2, -2], [0.2, -2.8], [2.2, -1.8], [-1.2, 0.2], [1, -0.2], [2.4, 0.9], [-2.4, 0.8], [0, 2], [-0.8, 3.4], [1.1, 3.2]].forEach(function (s) { el('ellipse', { cx: s[0], cy: s[1], rx: 0.35, ry: 0.55, fill: melange(k.c, 0.75, 'b'), opacity: 0.95 }, gc); });
-      el('ellipse', { cx: -2.6, cy: -2.4, rx: 0.9, ry: 1.3, fill: '#fff', opacity: 0.5, transform: 'rotate(10 -2.6 -2.4)' }, gc);
-      el('path', { d: FORMES[1], fill: 'none', stroke: '#000', 'stroke-width': 0.9, 'stroke-linejoin': 'round' }, g);
-      el('path', { d: 'M-3 -4.8 L-1.4 -6.8 L0 -5.2 L1.4 -6.8 L3 -4.8 L0 -3.6 Z', fill: '#1FBF3A', stroke: '#000', 'stroke-width': 0.5, 'stroke-linejoin': 'round' }, g);
+    const g = el('g', {}, parent), k = COUL[col], P = PARTS[col];
+    P.forEach(function (p) { el(p[0], Object.assign({ fill: '#000', stroke: '#000', 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, p[1]), g); });
+    P.forEach(function (p) { el(p[0], Object.assign({ fill: 'url(#gpu' + col + ')', 'stroke-linejoin': 'round' }, p[1]), g); });
+    if (col === 0) {
+      el('circle', { cx: 0, cy: 0, r: 2.3, fill: melange(k.c, 0.55, 'b') }, g);
     } else if (col === 2) {
-      const s2 = melange(k.c, 0.45, 'n');
-      [[-1.6, -2.6], [1.8, -1.8], [-0.4, 0.4], [2, 1.6], [-2.2, 2], [0.2, 3.2], [-1.2, -4.2], [1.4, -4]].forEach(function (s) { el('circle', { cx: s[0], cy: s[1], r: 0.28, fill: s2, opacity: 0.75 }, g); });
-      el('path', { d: 'M-0.5 -6.5 L0.5 -6.5 L0.4 -5.7 L-0.4 -5.7 Z', fill: s2, opacity: 0.7 }, g);
-      el('ellipse', { cx: -2, cy: -2.2, rx: 0.9, ry: 1.6, fill: '#fff', opacity: 0.6, transform: 'rotate(15 -2 -2.2)' }, g);
-    } else if (col === 0) {
-      if (plein) {
-        const gc = el('g', { 'clip-path': 'url(#cl-coeur)' }, g);
-        el('path', { d: FORMES[0], fill: 'url(#gem-l)' }, gc);
-        el('path', { d: FORMES[0], fill: 'url(#gem-b)' }, gc);
-        el('path', { d: FORMES[0], fill: 'none', stroke: '#F1D4FF', 'stroke-width': 1.1, opacity: 0.55 }, gc);
-        el('path', { d: FORMES[0], fill: 'none', stroke: '#1E0447', 'stroke-width': 1.4, opacity: 0.55, transform: 'translate(0.3 0.5)' }, gc);
-        el('path', { d: 'M-3.6 -3.6 C-3.4 -4.9 -2.3 -5.5 -1.2 -5.1', fill: 'none', stroke: '#fff', 'stroke-width': 0.85, 'stroke-linecap': 'round', opacity: 0.95 }, gc);
-        el('ellipse', { cx: -2.5, cy: -3.4, rx: 1.0, ry: 0.65, fill: '#fff', opacity: 0.9, transform: 'rotate(-40 -2.5 -3.4)' }, gc);
-        el('circle', { cx: 2.7, cy: -3.9, r: 0.45, fill: '#fff', opacity: 0.75 }, gc);
-        el('path', { d: 'M0 5.6 C0.8 4.4 1.6 3.4 2.6 2.2', fill: 'none', stroke: '#F6E4FF', 'stroke-width': 0.5, 'stroke-linecap': 'round', opacity: 0.6 }, gc);
-        el('path', { d: FORMES[0], fill: 'none', stroke: '#000', 'stroke-width': 0.9, 'stroke-linejoin': 'round' }, g);
-      } else {
-        el('ellipse', { cx: -2.4, cy: -4, rx: 1.15, ry: 0.8, fill: '#fff', opacity: 0.6, transform: 'rotate(-35 -2.4 -4)' }, g);
-      }
-    } else {
-      el('ellipse', { cx: -1.4, cy: -2.6, rx: 1.2, ry: 1.1, fill: '#fff', opacity: 0.6, transform: 'rotate(-35 -1.4 -2.6)' }, g);
+      el('path', { d: 'M0 4.4 L-4.89 -1.42 M0 4.4 L-2.60 -2.74 M0 4.4 L0.00 -3.20 M0 4.4 L2.60 -2.74 M0 4.4 L4.89 -1.42', fill: 'none', stroke: melange(k.c, 0.35, 'n'), 'stroke-width': 0.45, transform: 'translate(0 -0.8)' }, g);
+      el('rect', { x: -0.9, y: 2.6, width: 1.8, height: 2, rx: 0.8, fill: '#6B4A00', stroke: '#000', 'stroke-width': 0.4 }, g);
     }
+    const h = HL[col];
+    el('ellipse', { cx: h[0], cy: h[1], rx: h[2], ry: h[3], fill: '#fff', opacity: 0.6, transform: 'rotate(-35 ' + h[0] + ' ' + h[1] + ')' }, g);
     return g;
   }
   function flecheCase(idx, c, parent) {
@@ -753,7 +726,8 @@ body.sans-cadre .cadre-de:focus { outline: none; }
   function dispositionPlateau() {
     const vp = $('v-partie');
     if (!vp || vp.hidden) return;
-    const W = vp.clientWidth, H = vp.clientHeight, m = 6;
+    const vv = window.visualViewport, hv = Math.min(window.innerHeight, document.documentElement.clientHeight || 9999, vv ? vv.height : 9999);
+    const W = vp.clientWidth, H = Math.min(vp.clientHeight, hv) * 0.95, m = 6;
     let w, h;
     if (W > H * 1.1) {
       h = H - 2 * m; w = Math.min(W - 2 * 70, h * 1.5);
@@ -765,7 +739,10 @@ body.sans-cadre .cadre-de:focus { outline: none; }
     majK();
     if (typeof G !== 'undefined' && G && G.pions && G.pions.length) majPions();
   }
-  window.addEventListener('resize', function () { $('ecran').style.height = window.innerHeight + 'px'; dispositionPlateau(); });
+  function relayout() { $('ecran').style.height = Math.min(window.innerHeight, document.documentElement.clientHeight || 9999) + 'px'; dispositionPlateau(); }
+  window.addEventListener('resize', relayout);
+  window.addEventListener('orientationchange', function () { setTimeout(relayout, 300); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', relayout);
   function dessinerPlateau(actives) {
     while (svg.firstChild) svg.removeChild(svg.firstChild);
     defsPions();
@@ -830,7 +807,7 @@ body.sans-cadre .cadre-de:focus { outline: none; }
     gRangs = el('g', { id: 'rangs' });
     gPions = el('g', { id: 'pions' });
     gCurseur = el('g', { id: 'curseur-g', visibility: 'hidden' });
-    $('ecran').style.height = window.innerHeight + 'px'; dispositionPlateau();
+    relayout(); setTimeout(relayout, 400); setTimeout(relayout, 1500);
   }
   let gPions = null, gCurseur = null, gRangs = null;
   /* Gros chiffre du classement dans l'écurie d'un joueur qui a fini. */
@@ -1032,7 +1009,7 @@ body.sans-cadre .cadre-de:focus { outline: none; }
     let best = null;
     [[n, 1], [2, Math.ceil(n / 2)], [Math.ceil(n / 2), 2]].forEach(function (c) {
       const cols = Math.min(c[0], n), rows = Math.ceil(n / cols);
-      const s = Math.min(smax, cw / cols * 0.94 / 9.2, ch / rows * 0.94 / 13.2);
+      const s = Math.min(smax, cw / cols * 0.94 / 14.5, ch / rows * 0.94 / 10.6);
       if (!best || s > best.s + 1e-6) best = { s: s, cols: cols, rows: rows };
     });
     const offs = [];
@@ -1051,7 +1028,7 @@ body.sans-cadre .cadre-de:focus { outline: none; }
     });
     Object.keys(groupes).forEach(function (cle) {
       const l = groupes[cle], first = l[0], stable = first.p < 0, haut = first.p > 55;
-      const d = stable ? disposition(l.length, 17, 17, 1.0) : haut ? disposition(l.length, 15 * KX, 15, 0.8) : disposition(l.length, 10 * KX, 10, 0.68);
+      const d = stable ? disposition(l.length, 17, 17, 1.1) : haut ? disposition(l.length, 15 * KX, 15, 1.0) : disposition(l.length, 10 * KX, 10, 0.85);
       l.forEach(function (pw, i) {
         const b = positionBase(pw), o = d.offs[i];
         placer(pw, b[0] + o[0], b[1] + o[1], d.s);
@@ -1083,8 +1060,8 @@ body.sans-cadre .cadre-de:focus { outline: none; }
     gCurseur.setAttribute('visibility', 'visible');
     const g = el('g', { class: 'curseur-pion', transform: 'translate(' + pw.xy[0] + ',' + pw.xy[1] + ') scale(' + (pw.sc * 1.32 / KX) + ',' + (pw.sc * 1.32) + ')' }, gCurseur);
     couleurDe([pw.col]);
-    el('path', { d: FORMES[pw.col], fill: 'none', stroke: '#000', 'stroke-width': 2.8, 'stroke-linejoin': 'round' }, g);
-    el('path', { d: FORMES[pw.col], fill: 'none', stroke: '#fff', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, g);
+    el('ellipse', { cx: 0, cy: 0, rx: 8.4, ry: 7.2, fill: 'none', stroke: '#000', 'stroke-width': 2.8 }, g);
+    el('ellipse', { cx: 0, cy: 0, rx: 8.4, ry: 7.2, fill: 'none', stroke: '#fff', 'stroke-width': 1.5 }, g);
   }
   function versTop(pw) { gPions.appendChild(pw.el); }
   function anim(pw, x1, y1, ms, saut) {
