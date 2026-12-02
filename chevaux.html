@@ -727,7 +727,7 @@ body.sans-cadre .cadre-de:focus { outline: none; }
     const vp = $('v-partie');
     if (!vp || vp.hidden) return;
     const vv = window.visualViewport, hv = Math.min(window.innerHeight, document.documentElement.clientHeight || 9999, vv ? vv.height : 9999);
-    const W = vp.clientWidth, H = Math.min(vp.clientHeight, hv) * 0.95, m = 6;
+    const W = vp.clientWidth, H = Math.min(vp.clientHeight, hv) * 0.9, m = 6;
     let w, h;
     if (W > H * 1.1) {
       h = H - 2 * m; w = Math.min(W - 2 * 70, h * 1.5);
