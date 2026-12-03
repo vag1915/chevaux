@@ -440,6 +440,33 @@ body.sans-cadre .cadre-de:focus { outline: none; }
     for (let i = 0; i < 8; i++) noiseHit(t + 0.1 + i * 0.05, 9000, 8, 0.04, 0.04);
   }
   function sonTic() { const t = AC.currentTime + 0.005; tone(t, 900, 700, 'sine', 0.25, 0.05, 0.002); }
+
+  /* Sons propres à Petits chevaux. */
+  function bruitAigu(t, f, q, peak, dur) {
+    const s = AC.createBufferSource(); s.buffer = noiseBuf;
+    const b = AC.createBiquadFilter(); b.type = 'highpass'; b.frequency.value = f; b.Q.value = q;
+    const g = AC.createGain(); env(g, t, 0.002, peak, dur);
+    s.connect(b); b.connect(g); g.connect(master); s.start(t, Math.random() * 0.5, dur + 0.02);
+  }
+  function corde(t, f, peak, dur) { tone(t, f, f, 'triangle', peak, dur, 0.003, 0.35); tone(t, f * 2, f * 2, 'sine', peak * 0.3, dur * 0.5, 0.003, 0.35); }
+  /* Lancer du dé : billes de verre. */
+  function sonDeBilles() {
+    const t = AC.currentTime + 0.03; let x = 0, gap = 0.05;
+    for (let i = 0; i < 8; i++) { const f = 1800 + Math.random() * 1800; tone(t + x, f, f, 'sine', 0.22, 0.18, 0.001, 0.4); tone(t + x, f * 2.4, f * 2.4, 'sine', 0.07, 0.08, 0.001); x += gap; gap *= 1.22; }
+  }
+  /* Fin de partie : harpe. */
+  function sonFinHarpe() {
+    const t = AC.currentTime + 0.03;
+    for (let i = 0; i < 16; i++) corde(t + i * 0.07, midiHz(48 + [0, 2, 4, 7, 9][i % 5] + 12 * Math.floor(i / 5)), 0.25, 1.6);
+    [72, 76, 79, 84].forEach(function (m) { corde(t + 1.3, midiHz(m), 0.25, 2.4); });
+    for (let i = 0; i < 6; i++) bruitAigu(t + 1.3 + i * 0.06, 9000, 6, 0.04, 0.04);
+  }
+  /* Pion en haut de l'escalier : harpe courte. */
+  function sonTopHarpe() {
+    const t = AC.currentTime + 0.03;
+    [67, 72, 76, 79, 84, 88].forEach(function (m, i) { corde(t + i * 0.07, midiHz(m), 0.25, i === 5 ? 1.4 : 0.7); });
+    for (let i = 0; i < 4; i++) bruitAigu(t + 0.42 + i * 0.05, 9500, 6, 0.04, 0.04);
+  }
   /* =====================================================================
      VOIX (synthèse vocale du navigateur)
      ===================================================================== */
@@ -736,10 +763,16 @@ body.sans-cadre .cadre-de:focus { outline: none; }
     svg.setAttribute('preserveAspectRatio', 'none');
     svg.style.width = Math.floor(w) + 'px'; svg.style.height = Math.floor(h) + 'px';
     KX = w / h;
+    const cd = document.querySelector('.cadre-de');
+    if (cd) cd.style.bottom = (W > H * 1.1 ? Math.max(6, Math.round(vp.getBoundingClientRect().bottom - svg.getBoundingClientRect().bottom)) : 6) + 'px';
     majK();
     if (typeof G !== 'undefined' && G && G.pions && G.pions.length) majPions();
   }
-  function relayout() { $('ecran').style.height = Math.min(window.innerHeight, document.documentElement.clientHeight || 9999) + 'px'; dispositionPlateau(); }
+  function relayout() {
+    const vv = window.visualViewport, hv = Math.min(window.innerHeight, document.documentElement.clientHeight || 9999, vv ? vv.height : 9999);
+    $('ecran').style.height = Math.floor(hv * (document.body.classList.contains('en-jeu') ? 1 : 0.95)) + 'px';
+    dispositionPlateau();
+  }
   window.addEventListener('resize', relayout);
   window.addEventListener('orientationchange', function () { setTimeout(relayout, 300); });
   if (window.visualViewport) window.visualViewport.addEventListener('resize', relayout);
@@ -1126,7 +1159,7 @@ body.sans-cadre .cadre-de:focus { outline: none; }
     const avant = G.pions.filter(function (x) { return x.fini; }).length;
     majFini(pw.col);
     majPions();
-    if (G.pions.filter(function (x) { return x.fini; }).length > avant) { rejoue = true; jouer(sonDixMille); await attendre(2200); }
+    if (G.pions.filter(function (x) { return x.fini; }).length > avant) { rejoue = true; jouer(sonTopHarpe); await attendre(1700); }
     return rejoue;
   }
 
@@ -1144,7 +1177,7 @@ body.sans-cadre .cadre-de:focus { outline: none; }
         G.attDe = null; $('de').classList.remove('attend');
         let v = 1 + rnd(6);
         if (window.__des && window.__des.length) v = window.__des.shift();
-        jouer(sonLancer, 5);
+        jouer(sonDeBilles);
         if (!RAPIDE) {
           for (let i = 0; i < 8; i++) { afficherDe(1 + rnd(6)); await attendre(75); if (!vivant(tk)) return; }
         }
@@ -1301,7 +1334,7 @@ body.sans-cadre .cadre-de:focus { outline: none; }
     }
     show('fin');
     focusSilencieux($('ok-fin'));
-    jouer(sonVictoire);
+    jouer(sonFinHarpe);
     await attendre(3600);
     if (!vivant(tk)) return;
     await dire('Fin de la partie. ' + l.map(function (x) { return ORD[x.r] + ', ' + x.n + '.'; }).join(' ') + ' ' + l[0].n + ' a gagné !' + vocal);
@@ -1318,6 +1351,7 @@ body.sans-cadre .cadre-de:focus { outline: none; }
     document.body.classList.toggle('en-jeu', v === 'partie');
     $('haut').hidden = v !== 'accueil';
     $('engrenage').hidden = v !== 'accueil';
+    relayout(); setTimeout(relayout, 400);
     if (v === 'partie') dispositionPlateau();
   }
   function abandonner() {
